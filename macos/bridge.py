@@ -12,9 +12,6 @@ def read_device(device, *, fields=None, previous=None):
     unavailable = list(snapshot.get("unavailable", []))
     snapshot["unavailable"] = unavailable
 
-    if fields is None:
-        snapshot["battery"] = device.battery()
-
     def read(key, label, getter):
         if fields is not None and key not in fields:
             return
@@ -29,6 +26,8 @@ def read_device(device, *, fields=None, previous=None):
             pass
         snapshot[key] = None
         unavailable.append(label)
+
+    read("battery", "Battery", device.battery)
 
     features = {
         "product_name": ("name", "Device name", "name"),
@@ -66,7 +65,7 @@ def read_device(device, *, fields=None, previous=None):
         read("audio", "Audio settings", read_audio)
     if device.has_feature("eq"):
         def read_eq():
-            bands = sorted(device.eq(), key=lambda band: band.band_id)
+            bands = sorted(device.eq() or [], key=lambda band: band.band_id)
             if [band.band_id for band in bands] != [0, 1, 2]:
                 return None
             return [
@@ -116,7 +115,7 @@ def apply_and_read(device, control, value, previous):
     if control == "mode":
         fields.update(("audio", "eq"))
     elif control in {"noise", "anc", "wind", "spatial"}:
-        fields = {"audio"}
+        fields = {"audio", "mode"}
     snapshot = read_device(device, fields=fields if previous else None, previous=previous)
     if control == "eq" and warning is None:
         # EQ band writes in the backend do not check individual acknowledgments.
@@ -127,30 +126,71 @@ def apply_and_read(device, control, value, previous):
     return snapshot, warning
 
 
-def main():
-    try:
-        request = json.loads(sys.argv[1])
+class BridgeSession:
+    """One RFCOMM connection for a sequence of serialized app requests."""
+
+    def __init__(self):
+        self.device = None
+        self.address = None
+        self.model = None
+
+    def close(self):
+        device, self.device = self.device, None
+        if device is not None:
+            device.close()
+
+    def request(self, request):
         if request.get("check"):
-            print(json.dumps({"ready": True}))
-            return
+            return {"ready": True}
         address, model = request.get("address"), request.get("deviceType")
+        if not address:
+            address, model = self.address, self.model
         if not address:
             address, model = pybmap.find_bmap_device()
             if not address:
                 raise pybmap.BmapNotFoundError(
                     "Connect your QuietComfort headphones in System Settings → Bluetooth, then try again."
                 )
-        get_device(model)  # Validate the model before opening an RFCOMM channel.
-        with pybmap.connect(mac=address, device_type=model) as device:
-            warning = None
-            if control := request.get("control"):
-                snapshot, warning = apply_and_read(device, control, request["value"], request.get("previous"))
-            else:
-                snapshot = read_device(device)
-        print(json.dumps({"snapshot": snapshot, "address": address,
-                          "deviceType": model, "warning": warning}))
-    except Exception as error:
-        print(json.dumps({"error": str(error) or type(error).__name__}))
+        get_device(model)
+        if self.device is None or (address, model) != (self.address, self.model):
+            self.close()
+            self.device = pybmap.connect(mac=address, device_type=model)
+            self.address, self.model = address, model
+        warning = None
+        if control := request.get("control"):
+            snapshot, warning = apply_and_read(
+                self.device, control, request["value"], request.get("previous"))
+        else:
+            snapshot = read_device(self.device)
+        # Reconnect on the next request after a failed operation. Never replay
+        # writes: a timed-out command may already have reached the headphones.
+        if warning or (not request.get("control") and snapshot["unavailable"]):
+            self.close()
+        return {"snapshot": snapshot, "address": address,
+                "deviceType": model, "warning": warning}
+
+
+def serve(source, output):
+    session = BridgeSession()
+    try:
+        for line in source:
+            try:
+                reply = session.request(json.loads(line))
+            except Exception as error:
+                session.close()
+                session.address = session.model = None
+                reply = {"error": str(error) or type(error).__name__}
+            print(json.dumps(reply), file=output, flush=True)
+    finally:
+        session.close()
+
+
+def main():
+    if sys.argv[1:] == ["--server"]:
+        serve(sys.stdin, sys.stdout)
+    else:
+        # Retain the single-request interface for build checks and debugging.
+        serve([sys.argv[1]], sys.stdout)
 
 
 if __name__ == "__main__":

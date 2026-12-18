@@ -1,8 +1,13 @@
 import unittest
+import io
+import json
+from unittest.mock import patch
 from types import SimpleNamespace
 
+import bridge
 from bridge import apply_and_read, read_device, update_device
 from pybmap.errors import BmapTimeoutError
+from pybmap.types import AudioSettings
 
 
 class Headphones:
@@ -26,6 +31,81 @@ class Headphones:
 
 
 class BridgeTests(unittest.TestCase):
+    def test_server_reuses_connection_and_closes_at_eof(self):
+        device = Headphones()
+        device.has_feature = lambda name: name == "anr"
+        device.close = lambda: closed.append(True)
+        closed = []
+        requests = [{}, {"address": "AA", "deviceType": "qc35",
+                         "control": "anr", "value": "low",
+                         "previous": {"battery": 74, "anr": "high", "unavailable": []}}]
+        output = io.StringIO()
+        with patch.object(bridge.pybmap, "find_bmap_device", return_value=("AA", "qc35")), \
+             patch.object(bridge.pybmap, "connect", return_value=device) as connect:
+            bridge.serve(io.StringIO("".join(json.dumps(r) + "\n" for r in requests)), output)
+        replies = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([r["snapshot"]["anr"] for r in replies], ["high", "low"])
+        self.assertEqual(connect.call_count, 1)
+        self.assertEqual(closed, [True])
+
+    def test_server_survives_invalid_json(self):
+        output = io.StringIO()
+        bridge.serve(io.StringIO('invalid\n{"check":true}\n'), output)
+        replies = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertIn("error", replies[0])
+        self.assertEqual(replies[1], {"ready": True})
+
+    def test_server_reconnects_after_failed_write_without_replaying_it(self):
+        device = Headphones()
+        device.has_feature = lambda name: name == "anr"
+        closed, writes = [], []
+        device.close = lambda: closed.append(True)
+        def failed_write(value):
+            writes.append(value)
+            raise BmapTimeoutError("No response from device")
+        device.set_anr = failed_write
+        requests = [{"address": "AA", "deviceType": "qc35", "control": "anr",
+                     "value": "low", "previous": {"anr": "high", "unavailable": []}},
+                    {"address": "AA", "deviceType": "qc35"}]
+        output = io.StringIO()
+        with patch.object(bridge.pybmap, "connect", return_value=device) as connect:
+            bridge.serve(io.StringIO("".join(json.dumps(r) + "\n" for r in requests)), output)
+        replies = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertIn("warning", replies[0])
+        self.assertEqual(replies[1]["snapshot"]["anr"], "high")
+        self.assertEqual(connect.call_count, 2)
+        self.assertEqual(writes, ["low"])
+        self.assertEqual(len(closed), 2)
+
+    def test_battery_timeout_keeps_other_controls(self):
+        device = Headphones()
+        device.battery = device.sidetone
+        snapshot = read_device(device)
+        self.assertIsNone(snapshot["battery"])
+        self.assertEqual(snapshot["anr"], "high")
+        self.assertIn("Battery", snapshot["unavailable"])
+
+    def test_missing_eq_response_keeps_other_controls(self):
+        device = Headphones()
+        device.has_feature = lambda name: name in {"eq", "anr"}
+        device.eq = lambda: None
+        snapshot = read_device(device)
+        self.assertIsNone(snapshot["eq"])
+        self.assertEqual(snapshot["anr"], "high")
+        self.assertIn("Equalizer", snapshot["unavailable"])
+
+    def test_audio_update_refreshes_externally_changed_mode(self):
+        device = Headphones()
+        device.has_feature = lambda name: name in {"current_mode", "audio_settings"}
+        device.set_cnc = lambda value: None
+        device.mode_idx = lambda: 1
+        device.audio_settings = lambda: AudioSettings(3, False, 0, False, True)
+        snapshot, warning = apply_and_read(device, "noise", 3,
+                                           {"mode": 0, "unavailable": []})
+        self.assertEqual(snapshot["mode"], 1)
+        self.assertEqual(snapshot["audio"]["cnc_level"], 3)
+        self.assertIsNone(warning)
+
     def test_update_reads_only_changed_setting(self):
         device = Headphones()
         previous = read_device(device)

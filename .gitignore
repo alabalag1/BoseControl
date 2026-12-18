@@ -8,3 +8,5 @@ cpp/build*/
 .venv/
 .pytest_cache/
 target/
+.DS_Store
+.vscode/

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import SwiftUI
 
 struct ListeningMode: Codable, Identifiable {
@@ -88,7 +89,7 @@ enum SettingValue: Encodable, Sendable {
     }
 }
 
-private struct BridgeRequest: Encodable, Sendable {
+struct BridgeRequest: Encodable, Sendable {
     var address: String?
     var deviceType: String?
     var control: String?
@@ -96,7 +97,7 @@ private struct BridgeRequest: Encodable, Sendable {
     var previous: Headphones?
 }
 
-private struct BridgeReply: Decodable, Sendable {
+struct BridgeReply: Decodable, Sendable {
     var snapshot: Headphones?
     var address: String?
     var deviceType: String?
@@ -109,35 +110,89 @@ private struct BridgeError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-private func runBridge(_ request: BridgeRequest) throws -> BridgeReply {
-    let bundle = Bundle.main
-    guard let python = bundle.object(forInfoDictionaryKey: "BoseControlPython") as? String,
-          FileManager.default.isExecutableFile(atPath: python),
-          let script = bundle.url(forResource: "bridge", withExtension: "py") else {
-        throw BridgeError(message: "The Python environment is missing. Rebuild Bose Control from the repository.")
-    }
-    let process = Process()
-    let output = Pipe()
-    process.executableURL = URL(fileURLWithPath: python)
-    process.arguments = ["-B", "-E", script.path, String(decoding: try JSONEncoder().encode(request), as: UTF8.self)]
-    process.standardInput = FileHandle.nullDevice
-    process.standardOutput = output
-    process.standardError = FileHandle.nullDevice
-    try process.run()
+// Serializes requests off the main actor and retains the helper/RFCOMM session.
+actor BridgeClient {
+    private var process: Process?
+    private var input: FileHandle?
+    private var output: FileHandle?
+    private let timeoutSeconds: Double
 
-    // A failed OS-level Bluetooth call can outlive the backend's own timeouts.
-    let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-    DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: timeout)
-    defer { timeout.cancel() }
-    let data = output.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    guard process.terminationStatus == 0 else {
-        let reason = process.terminationReason == .uncaughtSignal
-            ? "The Bluetooth helper stopped. Check Bluetooth permission in System Settings and try again."
-            : "The Bluetooth helper could not start. Rebuild Bose Control to check its Python dependencies."
-        throw BridgeError(message: reason)
+    init(timeoutSeconds: Double = 60) {
+        self.timeoutSeconds = timeoutSeconds
     }
-    return try JSONDecoder().decode(BridgeReply.self, from: data)
+
+    private func start() throws {
+        if process?.isRunning == true { return }
+        stop()
+        let bundle = Bundle.main
+        guard let python = bundle.object(forInfoDictionaryKey: "BoseControlPython") as? String,
+              FileManager.default.isExecutableFile(atPath: python),
+              let script = bundle.url(forResource: "bridge", withExtension: "py") else {
+            throw BridgeError(message: "The Python environment is missing. Rebuild Bose Control from the repository.")
+        }
+        let child = Process()
+        let stdin = Pipe()
+        let stdout = Pipe()
+        child.executableURL = URL(fileURLWithPath: python)
+        child.arguments = ["-B", "-E", script.path, "--server"]
+        child.standardInput = stdin
+        child.standardOutput = stdout
+        child.standardError = FileHandle.nullDevice
+        // A helper can die between isRunning and write; report EPIPE instead
+        // of letting SIGPIPE terminate the app.
+        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try child.run()
+        process = child
+        input = stdin.fileHandleForWriting
+        output = stdout.fileHandleForReading
+        // Keep only the parent's pipe ends, so helper exit produces EOF.
+        try? stdin.fileHandleForReading.close()
+        try? stdout.fileHandleForWriting.close()
+    }
+
+    func stop() {
+        try? input?.close()
+        try? output?.close()
+        if let process, process.isRunning {
+            kill(process.processIdentifier, SIGKILL)
+            process.waitUntilExit()
+        }
+        input = nil
+        output = nil
+        process = nil
+    }
+
+    func run(_ request: BridgeRequest) throws -> BridgeReply {
+        try start()
+        guard let child = process, let input, let output else {
+            throw BridgeError(message: "The Bluetooth helper could not start.")
+        }
+        // SIGKILL also releases a helper stuck inside an OS Bluetooth call.
+        let timeout = DispatchWorkItem {
+            if child.isRunning { kill(child.processIdentifier, SIGKILL) }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeoutSeconds, execute: timeout)
+        defer { timeout.cancel() }
+        do {
+            var requestData = try JSONEncoder().encode(request)
+            requestData.append(0x0A)
+            try input.write(contentsOf: requestData)
+            var data = Data()
+            while let byte = try output.read(upToCount: 1), !byte.isEmpty {
+                if byte[0] == 0x0A {
+                    return try JSONDecoder().decode(BridgeReply.self, from: data)
+                }
+                data.append(byte)
+                guard data.count <= 1_048_576 else {
+                    throw BridgeError(message: "The Bluetooth helper returned an oversized response.")
+                }
+            }
+            throw BridgeError(message: "The Bluetooth helper stopped or timed out. Use Refresh to reconnect; check Bluetooth permission if this continues.")
+        } catch {
+            stop()
+            throw error
+        }
+    }
 }
 
 @MainActor
@@ -147,6 +202,7 @@ final class HeadphoneStore: ObservableObject {
     @Published private(set) var message: String?
     let demo: Bool
 
+    private let bridge = BridgeClient()
     private var address: String?
     private var deviceType: String?
 
@@ -176,7 +232,7 @@ final class HeadphoneStore: ObservableObject {
         Task {
             defer { isBusy = false }
             do {
-                let reply = try await Task.detached(priority: .userInitiated) { try runBridge(request) }.value
+                let reply = try await bridge.run(request)
                 guard let snapshot = reply.snapshot else {
                     throw BridgeError(message: reply.error ?? "The headphones returned no status.")
                 }

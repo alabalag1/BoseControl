@@ -52,6 +52,7 @@ private struct Dashboard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
+                    if !store.demo { USBPanel() }
                     if let device = store.headphones {
                         hero(device)
                         if let message = store.message {
@@ -135,7 +136,7 @@ private struct Dashboard: View {
                 Circle()
                     .fill(store.headphones != nil ? accent : Color.secondary)
                     .frame(width: 7, height: 7)
-                Text(store.demo ? "Demo device" : store.headphones != nil ? "Device available" : "No device")
+                Text(store.demo ? "Demo device" : store.headphones != nil ? "Bluetooth" : "No Bluetooth")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -243,7 +244,7 @@ private struct Dashboard: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .disabled(selected)
+                        // Allow reselecting a cached mode after a hardware/phone change.
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
@@ -441,7 +442,7 @@ private extension Array {
 
 // Use SwiftUI's State storage directly to support SDKs with and without the State macro.
 @propertyWrapper
-private struct ViewState<Value>: DynamicProperty {
+struct ViewState<Value>: DynamicProperty {
     private var storage: State<Value>
 
     init(wrappedValue: Value) {

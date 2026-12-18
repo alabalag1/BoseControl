@@ -337,7 +337,7 @@ The headphones expose two USB HID interfaces when connected via USB-C:
 
 | Interface | Class | Device | Purpose |
 |-----------|-------|--------|---------|
-| 0 | Vendor HID | hidraw9 | BMAP control channel (bidirectional) |
+| 0 | Vendor HID | hidraw9 | Vendor reports (BMAP unconfirmed) |
 | 1 | Consumer HID | hidraw10 | Media keys (play/pause/volume) |
 | 2 | Audio Control | — | USB audio control |
 | 3 | Audio Streaming | — | USB audio data (mic, isochronous) |
@@ -371,7 +371,16 @@ appears to be **firmware update only**, not general BMAP control:
 - The updater probably sends a special command to enter firmware update mode
 - No desktop Bose app exists for general headphone control — only the updater
 
-**Conclusion:** USB is for firmware updates. Use Bluetooth RFCOMM for control.
+**QC Ultra 2 USB check (macOS, 05a7:4082):** The connected headset
+exposed HID interfaces 0 and 1 and audio interfaces 2–4. A non-exclusive
+open of the vendor HID interface succeeded. GET_REPORT for feature 0x0a
+returned I/O status `0xe0005000`, with no usable data. No report writes
+or firmware operations were performed in this check. The error alone
+does not establish which commands the interface supports.
+
+Core Audio identified a matching USB output with readable and writable
+main volume and mute properties. These are standard audio controls.
+Use Bluetooth RFCOMM for BMAP settings until USB BMAP is verified.
 
 ### USB Device Info
 ```

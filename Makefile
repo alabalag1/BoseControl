@@ -5,7 +5,7 @@
         rust-test rust-build rust-publish \
         cpp-test cpp-build \
         integration \
-        artifacts release macos-app
+        artifacts release macos-app macos-test
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -34,7 +34,7 @@ python-setup: $(VENV)/bin/activate ## Set up Python virtualenv
 	$(PIP) install -q -e $(PYTHON_DIR)
 
 python-test: python-setup ## Run Python unit tests
-	$(PYTEST) $(PYTHON_DIR)/tests/ -v --tb=short
+	$(PYTEST) $(PYTHON_DIR)/tests/ macos/test_bridge.py -v --tb=short
 
 python-lint: python-setup ## Lint Python code
 	$(PYTHON) -m py_compile $(PYTHON_DIR)/pybmap/__init__.py
@@ -93,6 +93,10 @@ DIST = dist
 
 macos-app: ## Build the native macOS application
 	bash macos/build.sh
+
+macos-test: ## Test the macOS bridge and helper lifecycle
+	$(PYTEST) macos/test_bridge.py -q
+	bash macos/test_client.sh
 
 artifacts: rust-build cpp-build ## Build release binaries with checksums
 	@mkdir -p $(DIST)
