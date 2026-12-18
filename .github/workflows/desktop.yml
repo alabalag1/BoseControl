@@ -1,6 +1,13 @@
 name: Desktop packages
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - desktop/**
+      - python/pybmap/**
+      - macos/bridge.py
+      - .github/workflows/desktop.yml
   pull_request:
     paths:
       - desktop/**

@@ -7,10 +7,10 @@ SilentInstall silent
 AutoCloseWindow true
 SetCompressor /SOLID lzma
 ManifestDPIAware true
-VIProductVersion "0.3.0.0"
+VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Bose Control"
 VIAddVersionKey "FileDescription" "Bose Control portable desktop app"
-VIAddVersionKey "FileVersion" "0.3.0"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "Bose Control contributors (MIT)"
 !include "FileFunc.nsh"
 

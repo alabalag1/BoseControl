@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -10,6 +11,12 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "build" / "runtimes"
 DIST = ROOT / "dist"
+
+
+def version():
+    """The pybmap package version, so the app and library stay in step."""
+    text = (ROOT / "python/pyproject.toml").read_text()
+    return re.search(r'^version = "(\d+\.\d+\.\d+)"', text, re.M)[1]
 
 
 def stage(app, target):
@@ -70,6 +77,7 @@ def windows(work):
     icon = windows_icon(work)
     output = DIST / "BoseControl.exe"
     subprocess.run(["makensis", "-V2", f"-DOUTPUT={output}", f"-DICON={icon}",
+                    f"-DVERSION={version()}",
                     f"-DPAYLOAD={app}", str(ROOT / "desktop/windows.nsi")], check=True)
     print(output)
 
