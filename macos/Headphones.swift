@@ -137,7 +137,11 @@ actor BridgeClient {
         if process?.isRunning == true { return }
         stop()
         let bundle = Bundle.main
-        guard let python = bundle.object(forInfoDictionaryKey: "BoseControlPython") as? String,
+        // An absolute path names a local development Python; a relative one
+        // names the runtime bundled in Contents/Resources (standalone build).
+        guard let configured = bundle.object(forInfoDictionaryKey: "BoseControlPython") as? String,
+              let python = configured.hasPrefix("/") ? configured
+                  : bundle.resourceURL?.appendingPathComponent(configured).path,
               FileManager.default.isExecutableFile(atPath: python),
               let script = bundle.url(forResource: "bridge", withExtension: "py") else {
             throw BridgeError(message: "The Python environment is missing. Rebuild Bose Control from the repository.")
@@ -146,7 +150,7 @@ actor BridgeClient {
         let stdin = Pipe()
         let stdout = Pipe()
         child.executableURL = URL(fileURLWithPath: python)
-        child.arguments = ["-B", "-E", script.path, "--server"]
+        child.arguments = ["-B", "-E", "-s", script.path, "--server"]
         child.standardInput = stdin
         child.standardOutput = stdout
         child.standardError = FileHandle.nullDevice

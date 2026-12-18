@@ -5,7 +5,7 @@
         rust-test rust-build rust-publish rust-secret \
         cpp-test cpp-build \
         integration conformance \
-        artifacts release macos-app macos-test
+        artifacts release macos-app macos-standalone macos-test
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -115,6 +115,9 @@ DIST = dist
 
 macos-app: ## Build the native macOS application
 	bash macos/build.sh
+
+macos-standalone: ## Build a self-contained macOS app (bundled Python) and zip it
+	bash macos/build_standalone.sh
 
 macos-test: ## Test the macOS bridge and helper lifecycle
 	$(PYTEST) macos/test_bridge.py -q

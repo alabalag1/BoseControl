@@ -30,4 +30,12 @@ for line in sys.stdin:
 PY
 xcrun swiftc -parse-as-library -module-cache-path "$test_dir/cache" \
     macos/Headphones.swift macos/test_client.swift -o "$contents/MacOS/Test"
+echo "Absolute helper Python (development build):"
+"$contents/MacOS/Test"
+
+# The standalone build names its bundled runtime relative to Resources.
+mkdir -p "$contents/Resources/python/bin"
+ln -s "$python" "$contents/Resources/python/bin/python3"
+plutil -replace BoseControlPython -string python/bin/python3 "$contents/Info.plist"
+echo "Bundled helper Python (standalone build):"
 "$contents/MacOS/Test"
