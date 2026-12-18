@@ -14,9 +14,18 @@ ROOT = Path(sys._MEIPASS) if getattr(sys, "frozen", False) else Path(__file__).r
 sys.path[:0] = [str(ROOT / "desktop"), str(ROOT / "python"), str(ROOT / "macos")]
 from bridge import BridgeSession
 from controls import Theme, BG, CARD, SIDE, GREEN, MUTED, EDGE, TEXT, ACTIVE, TILE, icon, rounded
+from pybmap.devices import DEVICES
 from pybmap.usb import connected_usb
 
-MODELS = {"QuietComfort 35 / 35 II": "qc35", "QuietComfort Ultra (2nd Gen)": "qc_ultra2"}
+# Short button labels for the manual connection picker. Every device type
+# pybmap registers is offered; a new one falls back to its library name.
+LABELS = {
+    "qc_ultra2": "QC Ultra Headphones 2", "qc_ultra2_earbuds": "QC Ultra Earbuds 2",
+    "qc35": "QC35 / QC35 II", "qc_prince": "QC Headphones", "qc_earbuds": "QC Earbuds",
+    "qc45": "QC45", "ultra_open": "Ultra Open Earbuds", "nc700": "NC 700",
+}
+MODELS = {LABELS.get(key, module.DEVICE_INFO["name"].removeprefix("Bose ")): key
+          for key, module in DEVICES.items()}
 
 
 def target(address, model):
@@ -45,6 +54,7 @@ class App(Theme):
         self.results = Queue()
         self.drafts = {}
         self.snapshot = None
+        self.locked = set()
         self.tab = "Listening"
         self.art = tk.PhotoImage(file=Path(__file__).with_name("headphones.png")
                                  if not getattr(sys, "frozen", False) else ROOT / "headphones.png")
@@ -273,6 +283,10 @@ class App(Theme):
 
     def options(self, parent, key, current, options, modes=False):
         p = self.px
+        if key in self.locked:
+            label = next((name for name, value in options if value == current), current)
+            self.read_only(parent, label)
+            return
         row = tk.Frame(parent, bg=CARD)
         row.pack(fill="x", pady=(p(12), 0))
         cols = min(4, len(options))
@@ -298,7 +312,14 @@ class App(Theme):
         row = tk.Frame(parent, bg=CARD)
         row.pack(fill="x", pady=self.px(4))
         self.text(row, label).pack(side="left")
-        self.switch(row, value, lambda v: self.update(key, v)).pack(side="right")
+        if key in self.locked:
+            self.text(row, ("On" if value else "Off") + " · read-only", 13, MUTED).pack(side="right")
+        else:
+            self.switch(row, value, lambda v: self.update(key, v)).pack(side="right")
+
+    def read_only(self, parent, value):
+        self.text(parent, f"{value} · read-only on this model", 13, MUTED).pack(
+            anchor="w", pady=(self.px(10), 0))
 
     def section(self, name):
         frame = self.panel(self.body)
@@ -330,39 +351,50 @@ class App(Theme):
         if data.get("anr"):
             self.options(self.section("Noise cancellation"), "anr", data["anr"],
                          [(v.title(), v) for v in ("off", "low", "wind", "high")])
-        audio = data.get("audio")
+        audio, cnc = data.get("audio"), data.get("cnc")
+        if cnc:
+            # Models without [31.10] audio settings report a level and maximum.
+            self.noise(self.section("Noise control"), cnc["level"], cnc["maximum"],
+                       "noise" not in self.locked,
+                       "Read-only on this model.")
         if audio:
             frame = self.section("Noise control")
             enabled = audio["anc_toggle"] and not audio["wind_block"]
-            strength = tk.IntVar(value=self.drafts.get("noise", 10-audio["cnc_level"]))
-            self.level(frame, "Cancellation strength", strength, 0, 10, enabled)
-            actions = tk.Frame(frame, bg=CARD, height=p(30))
-            actions.pack_propagate(False)
-            actions.pack(fill="x", pady=(p(6), 0))
-            hint = "More surroundings" if enabled else "Enable cancellation and turn off wind block to adjust."
-            self.text(actions, hint, 12, MUTED).pack(side="left")
-            more = self.text(actions, "More cancellation", 12, MUTED)
-            if enabled:
-                more.pack(side="right")
-            apply = self.button(actions, "Apply", lambda: self.update("noise", 10-strength.get()),
-                                kind="primary", height=30, width=84)
-            def changed(*_):
-                self.drafts["noise"] = strength.get()
-                if strength.get() == 10-audio["cnc_level"]:
-                    apply.pack_forget()
-                    more.pack(side="right")
-                else:
-                    more.pack_forget()
-                    apply.pack(side="right")
-            strength.trace_add("write", changed)
-            if enabled and strength.get() != 10-audio["cnc_level"]:
-                changed()
+            self.noise(frame, audio["cnc_level"], 10, enabled,
+                       "Enable cancellation and turn off wind block to adjust.")
             self.divider(frame)
             self.toggle(frame, "Noise cancellation", "anc", audio["anc_toggle"])
             self.toggle(frame, "Wind block", "wind", audio["wind_block"])
             self.options(self.section("Immersive audio"), "spatial",
                          {0: "off", 1: "room", 2: "head"}.get(audio["spatial"]),
                          [("Off", "off"), ("Still", "room"), ("Motion", "head")])
+
+    def noise(self, frame, level, maximum, enabled, disabled_hint):
+        """Cancellation strength slider; the library's scale is inverted."""
+        p = self.px
+        strength = tk.IntVar(value=self.drafts.get("noise", maximum-level))
+        self.level(frame, "Cancellation strength", strength, 0, maximum, enabled)
+        actions = tk.Frame(frame, bg=CARD, height=p(30))
+        actions.pack_propagate(False)
+        actions.pack(fill="x", pady=(p(6), 0))
+        hint = "More surroundings" if enabled else disabled_hint
+        self.text(actions, hint, 12, MUTED).pack(side="left")
+        more = self.text(actions, "More cancellation", 12, MUTED)
+        if enabled:
+            more.pack(side="right")
+        apply = self.button(actions, "Apply", lambda: self.update("noise", maximum-strength.get()),
+                            kind="primary", height=30, width=84)
+        def changed(*_):
+            self.drafts["noise"] = strength.get()
+            if strength.get() == maximum-level:
+                apply.pack_forget()
+                more.pack(side="right")
+            else:
+                more.pack_forget()
+                apply.pack(side="right")
+        strength.trace_add("write", changed)
+        if enabled and strength.get() != maximum-level:
+            changed()
 
     def equalizer(self, data):
         eq = self.section("Three-band equalizer")
@@ -404,10 +436,15 @@ class App(Theme):
         def changed(*_):
             self.drafts["eq"] = [v.get() for v in levels]
             plot()
+        locked = "eq" in self.locked
         for band, level in zip(bands, levels):
-            self.level(eq, band["name"], level, band["minimum"], band["maximum"])
+            self.level(eq, band["name"], level, band["minimum"], band["maximum"], not locked)
             level.trace_add("write", changed)
             self.divider(eq)
+        if locked:
+            self.text(eq, "The equalizer is read-only on this model until a write is "
+                      "verified on the hardware.", 13, MUTED, wraplength=p(475)).pack(anchor="w")
+            return
         self.button(eq, "Apply EQ", lambda: self.update("eq", [v.get() for v in levels]),
                     kind="primary").pack(side="right")
         self.button(eq, "Reset to flat", lambda: [v.set(0) for v in levels]).pack(side="left")
@@ -432,6 +469,7 @@ class App(Theme):
 
     def display(self, reply):
         self.snapshot = reply["snapshot"]
+        self.locked = set(self.snapshot.get("readOnly") or [])
         self.mac = reply["address"]
         self.connection.config(text="●   Bluetooth via Mac" if self.relay else "●   Bluetooth", fg=GREEN)
         self.disconnect.pack(side="bottom", anchor="w", padx=self.px(6))

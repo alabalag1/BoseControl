@@ -29,6 +29,13 @@ struct AudioSettings: Codable {
     }
 }
 
+/// Direct noise cancellation on models without [31.10] audio settings
+/// (QC45, QuietComfort Headphones, QC Earbuds, NC 700). 0 is maximum ANC.
+struct CNCLevel: Codable {
+    var level: Int
+    var maximum: Int
+}
+
 struct EQBand: Codable, Identifiable {
     let id: Int
     let name: String
@@ -45,6 +52,7 @@ struct Headphones: Codable {
     var profiles: [ListeningMode]?
     var mode: Int?
     var audio: AudioSettings?
+    var cnc: CNCLevel?
     var anr: String?
     var eq: [EQBand]?
     var sidetone: String?
@@ -53,6 +61,10 @@ struct Headphones: Codable {
     var autoAnswer: Bool?
     var prompts: Bool?
     var unavailable: [String]
+    /// Controls pybmap reads but does not write until verified on hardware.
+    var readOnly: [String]?
+
+    func isReadOnly(_ control: String) -> Bool { readOnly?.contains(control) == true }
 
     var title: String { name.flatMap { $0.isEmpty ? nil : $0 } ?? model }
     var activeMode: String? { profiles?.first { $0.id == mode }?.name ?? anr?.capitalized }

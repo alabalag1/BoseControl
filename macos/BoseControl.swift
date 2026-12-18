@@ -71,7 +71,7 @@ private struct Dashboard: View {
                             case .listening: listening(device)
                             case .equalizer:
                                 if let bands = device.eq {
-                                    Equalizer(bands: bands, update: store.update)
+                                    Equalizer(bands: bands, readOnly: device.isReadOnly("eq"), update: store.update)
                                 } else {
                                     empty("Equalizer unavailable", "This device is not reporting three EQ bands.",
                                           icon: "slider.horizontal.3")
@@ -264,6 +264,11 @@ private struct Dashboard: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
             }
+        } else if let cnc = device.cnc {
+            Panel("Noise control") {
+                NoiseSlider(level: cnc.level, maximum: cnc.maximum) { store.update("noise", .number($0)) }
+                    .disabled(device.isReadOnly("noise"))
+            }
         } else if let anr = device.anr {
             Panel("Noise cancellation") {
                 optionPicker("Noise cancellation", current: anr,
@@ -307,6 +312,14 @@ private struct Dashboard: View {
                 Text(label).tag(value)
             }
         }
+        .disabled(locked(control))
+        .help(locked(control) ? readOnlyHelp : "")
+    }
+
+    private var readOnlyHelp: String { "Read-only on this model until a write is verified on the hardware." }
+
+    private func locked(_ control: String) -> Bool {
+        store.headphones?.isReadOnly(control) == true
     }
 
     @ViewBuilder
@@ -314,6 +327,8 @@ private struct Dashboard: View {
         if let value {
             Toggle(title, isOn: Binding(get: { value }, set: { store.update(control, .toggle($0)) }))
                 .toggleStyle(.switch)
+                .disabled(locked(control))
+                .help(locked(control) ? readOnlyHelp : "")
         }
     }
 
@@ -347,32 +362,34 @@ private struct Panel<Content: View>: View {
 
 private struct NoiseSlider: View {
     let level: Int
+    var maximum = 10
     let update: (Int) -> Void
     @ViewState private var draft: Double?
 
     var body: some View {
-        let strength = 10 - min(10, max(0, level))
+        let top = max(1, maximum)
+        let strength = top - min(top, max(0, level))
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("Cancellation strength").font(.subheadline)
                 Spacer()
-                Text("\(Int(draft ?? Double(strength)))/10")
+                Text("\(Int(draft ?? Double(strength)))/\(top)")
                     .monospacedDigit()
                     .foregroundStyle(accent)
                 if let draft, Int(draft) != strength {
                     Button("Apply") {
-                        update(10 - Int(draft))
+                        update(top - Int(draft))
                         self.draft = nil
                     }
                     .buttonStyle(.borderedProminent)
                 }
             }
             Slider(value: Binding(get: { draft ?? Double(strength) }, set: { draft = $0 }),
-                   in: 0...10, step: 1) {
+                   in: 0...Double(top), step: 1) {
                 Text("Cancellation strength")
             }
             .labelsHidden()
-            .accessibilityValue("\(Int(draft ?? Double(strength))) of 10")
+            .accessibilityValue("\(Int(draft ?? Double(strength))) of \(top)")
             HStack {
                 Text("More surroundings")
                 Spacer()
@@ -387,6 +404,7 @@ private struct NoiseSlider: View {
 
 private struct Equalizer: View {
     let bands: [EQBand]
+    var readOnly = false
     let update: (String, SettingValue) -> Void
     @ViewState private var draft: [Int: Int] = [:]
 
@@ -416,18 +434,25 @@ private struct Equalizer: View {
                 }
                 .padding(.vertical, 4)
             }
+            .disabled(readOnly)
             Divider()
-            HStack {
-                Button("Flat") {
-                    draft = Dictionary(uniqueKeysWithValues: bands.map { ($0.id, max($0.minimum, min(0, $0.maximum))) })
+            if readOnly {
+                Text("The equalizer is read-only on this model until a write is verified on the hardware.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    Button("Flat") {
+                        draft = Dictionary(uniqueKeysWithValues: bands.map { ($0.id, max($0.minimum, min(0, $0.maximum))) })
+                    }
+                    Spacer()
+                    Button("Apply EQ") {
+                        update("eq", .bands(values))
+                        draft = [:]
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(values == bands.map(\.value))
                 }
-                Spacer()
-                Button("Apply EQ") {
-                    update("eq", .bands(values))
-                    draft = [:]
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(values == bands.map(\.value))
             }
         }
         .onChange(of: bands.map(\.value)) { _, _ in draft = [:] }

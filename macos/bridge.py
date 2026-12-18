@@ -7,6 +7,41 @@ import pybmap
 from pybmap.devices import get_device
 
 
+NOT_FOUND = {
+    "darwin": "Connect your Bose headphones in System Settings → Bluetooth, then try again.",
+    "win32": "No supported Bose headphones are paired. Pair them in Windows Bluetooth "
+             "settings, or use Connect manually if they were renamed.",
+    "linux": "No connected Bose headphones were found. Connect them in Bluetooth "
+             "settings (or bluetoothctl), then try again.",
+}
+
+# App control -> (library features that provide it, setter method).
+CONTROLS = {
+    "mode": (("current_mode",), "set_mode"),
+    "anr": (("anr",), "set_anr"),
+    "noise": (("audio_settings", "cnc"), "set_cnc"),
+    "anc": (("audio_settings",), "set_anc"),
+    "wind": (("audio_settings",), "set_wind"),
+    "spatial": (("audio_settings",), "set_spatial"),
+    "eq": (("eq",), "set_eq"),
+    "sidetone": (("sidetone",), "set_sidetone"),
+    "multipoint": (("multipoint",), "set_multipoint"),
+    "autoPause": (("auto_pause",), "set_auto_pause"),
+    "autoAnswer": (("auto_answer",), "set_auto_answer"),
+    "prompts": (("voice_prompts",), "set_prompts"),
+}
+
+
+def _supported(device, control):
+    return next((f for f in CONTROLS[control][0] if device.has_feature(f)), None)
+
+
+def _read_only(device, feature):
+    """True when pybmap reads a feature but has no hardware-checked write."""
+    features = getattr(getattr(device, "_device", None), "FEATURES", {})
+    return bool(features.get(feature, {}).get("read_only"))
+
+
 def read_device(device, *, fields=None, previous=None):
     snapshot = dict(previous or {}, model=device.device_info["name"])
     unavailable = list(snapshot.get("unavailable", []))
@@ -63,6 +98,13 @@ def read_device(device, *, fields=None, previous=None):
             settings = device.audio_settings()
             return settings._asdict() if settings is not None else None
         read("audio", "Audio settings", read_audio)
+    elif device.has_feature("cnc"):
+        # QC45, QuietComfort Headphones, QC Earbuds and NC 700 report a
+        # level and its maximum; set_cnc picks the right write per model.
+        def read_cnc():
+            level, maximum = device.cnc()
+            return {"level": level, "maximum": maximum}
+        read("cnc", "Noise cancellation level", read_cnc)
     if device.has_feature("eq"):
         def read_eq():
             bands = sorted(device.eq() or [], key=lambda band: band.band_id)
@@ -74,35 +116,28 @@ def read_device(device, *, fields=None, previous=None):
                 for b in bands
             ]
         read("eq", "Equalizer", read_eq)
+    if fields is None:
+        snapshot["readOnly"] = sorted(
+            control for control in CONTROLS
+            if (feature := _supported(device, control)) and _read_only(device, feature))
     return snapshot
 
 
 def update_device(device, control, value):
-    controls = {
-        "mode": ("current_mode", "set_mode"),
-        "anr": ("anr", "set_anr"),
-        "noise": ("audio_settings", "set_cnc"),
-        "anc": ("audio_settings", "set_anc"),
-        "wind": ("audio_settings", "set_wind"),
-        "spatial": ("audio_settings", "set_spatial"),
-        "eq": ("eq", "set_eq"),
-        "sidetone": ("sidetone", "set_sidetone"),
-        "multipoint": ("multipoint", "set_multipoint"),
-        "autoPause": ("auto_pause", "set_auto_pause"),
-        "autoAnswer": ("auto_answer", "set_auto_answer"),
-        "prompts": ("voice_prompts", "set_prompts"),
-    }
-    if control not in controls:
+    if control not in CONTROLS:
         raise ValueError("Unknown headphone control")
-    feature, method = controls[control]
-    if not device.has_feature(feature):
+    feature = _supported(device, control)
+    if feature is None:
         raise ValueError("This control is unavailable on the connected headphones")
+    if _read_only(device, feature):
+        raise ValueError("This setting is read-only on these headphones until a "
+                         "write is verified on the hardware")
     if control == "eq":
         if len(value) != 3 or any(type(v) is not int or not -10 <= v <= 10 for v in value):
             raise ValueError("Expected three EQ values from −10 to +10")
         device.set_eq(*value)
     else:
-        getattr(device, method)(value)
+        getattr(device, CONTROLS[control][1])(value)
 
 
 def apply_and_read(device, control, value, previous):
@@ -113,9 +148,9 @@ def apply_and_read(device, control, value, previous):
         warning = str(error)
     fields = {control}
     if control == "mode":
-        fields.update(("audio", "eq"))
+        fields.update(("audio", "cnc", "eq"))
     elif control in {"noise", "anc", "wind", "spatial"}:
-        fields = {"audio", "mode"}
+        fields = {"audio", "cnc", "mode"}
     snapshot = read_device(device, fields=fields if previous else None, previous=previous)
     if control == "eq" and warning is None:
         # EQ band writes in the backend do not check individual acknowledgments.
@@ -148,9 +183,7 @@ class BridgeSession:
         if not address:
             address, model = pybmap.find_bmap_device()
             if not address:
-                raise pybmap.BmapNotFoundError(
-                    "Connect your QuietComfort headphones in System Settings → Bluetooth, then try again."
-                )
+                raise pybmap.BmapNotFoundError(NOT_FOUND.get(sys.platform, NOT_FOUND["linux"]))
         get_device(model)
         if self.device is None or (address, model) != (self.address, self.model):
             self.close()

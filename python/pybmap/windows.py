@@ -53,13 +53,54 @@ def paired_devices():
     return sorted(devices, key=lambda item: not item[2])
 
 
+# Words that vary between a product's catalog name and its Bluetooth name.
+_ALIASES = {"quietcomfort": "qc", "ii": "2", "2nd": "2", "noise": "nc"}
+_DROP = {"bose", "gen", "headphones", "headphone", "hp", "cancelling", "canceling"}
+
+
+def normalize_name(name):
+    """Reduce a product or Bluetooth name to a comparable key.
+
+    "Bose QC Ultra Headphones (2nd Gen)" and "QuietComfort Ultra
+    Headphones II" both become "qcultra2"; "Bose NC 700 HP" and "Noise
+    Cancelling Headphones 700" both become "nc700".
+    """
+    words = re.findall(r"[a-z0-9]+", name.lower())
+    return "".join(_ALIASES.get(w, w) for w in words if w not in _DROP)
+
+
+def _catalog_keys():
+    """Normalized catalog name -> library config (None if unsupported)."""
+    from .catalog import CATALOG
+    keys = {}
+    for entry in CATALOG.values():
+        if entry.category in ("headphones", "earbuds"):
+            keys.setdefault(normalize_name(entry.name), entry.config)
+    return keys
+
+
+def match_name(name):
+    """Library config for a paired device name, or None.
+
+    Windows reports no product ID here, so the name is matched against
+    the catalog: exactly first, then by the longest catalog name it
+    contains (for renamed devices such as "Alex's QC45"). Unsupported
+    catalog products take part in the match, so "QC Ultra Earbuds"
+    (first generation) never maps to the second generation's config.
+    """
+    key = normalize_name(name)
+    keys = _catalog_keys()
+    if key in keys:
+        return keys[key]
+    found = [k for k in keys if len(k) >= 4 and k in key]
+    return keys[max(found, key=len)] if found else None
+
+
 def find_bmap_device():
-    # Windows does not supply a product ID here. Renamed headphones can
-    # still be selected explicitly by address and model in the desktop app.
+    # Renamed headphones can still be selected explicitly by address and
+    # model in the desktop app.
     for address, name, _ in paired_devices():
-        name = re.sub(r"[^a-z0-9]", "", name.lower()).replace("quietcomfort", "qc")
-        if "qc35" in name:
-            return address, "qc35"
-        if re.search(r"qcultra(headphones)?(2|ii)", name):
-            return address, "qc_ultra2"
+        model = match_name(name)
+        if model:
+            return address, model
     return None, None

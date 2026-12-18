@@ -5,23 +5,35 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-from app import App, target
+from app import App, MODELS, target
+from pybmap.devices import DEVICES
 from pybmap import linux, windows
 
 
 class DiscoveryTests(unittest.TestCase):
     def test_manual(self):
-        self.assertEqual(target("aa-00-11-22-33-44", "QuietComfort 35 / 35 II"),
+        self.assertEqual(target("aa-00-11-22-33-44", "QC35 / QC35 II"),
                          {"address": "AA:00:11:22:33:44", "deviceType": "qc35"})
         with self.assertRaises(ValueError):
-            target("123", "QuietComfort 35 / 35 II")
+            target("123", "QC35 / QC35 II")
         with self.assertRaises(ValueError):
             target("AA:00:11:22:33:44", "")
+
+    def test_every_library_device_is_offered(self):
+        self.assertEqual(sorted(MODELS.values()), sorted(DEVICES))
 
     def test_windows_names(self):
         for name, model in [("Bose QC35 II", "qc35"),
                             ("QC Ultra Headphones (2nd Gen)", "qc_ultra2"),
-                            ("QuietComfort Ultra Earbuds II", None)]:
+                            ("QuietComfort Ultra Earbuds II", "qc_ultra2_earbuds"),
+                            ("Bose QC Ultra Earbuds", None),  # first generation
+                            ("Bose QC Ultra Headphones", None),
+                            ("Bose QC45", "qc45"), ("Alex's QC45", "qc45"),
+                            ("Bose QC Headphones", "qc_prince"),
+                            ("Bose QC Earbuds", "qc_earbuds"), ("Bose QC Earbuds II", None),
+                            ("Bose NC 700 HP", "nc700"),
+                            ("Bose Ultra Open Earbuds", "ultra_open"),
+                            ("AirPods Pro", None)]:
             with patch.object(windows, "paired_devices", return_value=[("AA", name, True)]):
                 self.assertEqual(windows.find_bmap_device()[1], model)
 
@@ -97,6 +109,37 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(app.tab, "Listening")
         activate("Disconnect")
         self.assertIsNone(app.snapshot)
+
+    def test_direct_cnc_and_read_only_controls(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        root.withdraw()
+        app = App(root)
+        app.run = Mock()
+        app.display({"address": "AA", "snapshot": {
+            "model": "Bose Noise Cancelling Headphones 700", "cnc": {"level": 4, "maximum": 10},
+            "eq": [{"name": n, "minimum": -10, "maximum": 10, "value": 0}
+                   for n in ("Bass", "Mid", "Treble")],
+            "multipoint": True, "readOnly": ["eq", "multipoint"]}})
+        root.update_idletasks()
+
+        def texts(widget):
+            for child in widget.winfo_children():
+                if isinstance(child, tk.Label):
+                    yield child.cget("text")
+                if isinstance(child, tk.Canvas):
+                    yield from (child.itemcget(i, "text") for i in child.find_all()
+                                if child.type(i) == "text")
+                yield from texts(child)
+
+        self.assertIn("Cancellation strength", list(texts(app.body)))
+        self.assertIn("6/10", list(texts(app.body)))
+        app.show_page("Equalizer")
+        shown = list(texts(app.body))
+        self.assertNotIn("Apply EQ", shown)
+        self.assertTrue(any("read-only" in t for t in shown))
+        app.show_page("Device")
+        self.assertIn("On · read-only", list(texts(app.body)))
 
 
 class USBTests(unittest.TestCase):

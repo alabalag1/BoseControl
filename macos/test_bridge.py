@@ -6,8 +6,30 @@ from types import SimpleNamespace
 
 import bridge
 from bridge import apply_and_read, read_device, update_device
+from pybmap.connection import BmapConnection
+from pybmap.constants import OP_ERROR, OP_SETGET, OP_STATUS
+from pybmap.devices import DEVICES, nc700, qc_earbuds
 from pybmap.errors import BmapTimeoutError
 from pybmap.types import AudioSettings
+
+
+class FakeTransport:
+    """Answers registered [fblock.func] requests; every other one is refused."""
+
+    def __init__(self, responses=None):
+        self.responses = responses or {}
+        self.sent = []
+
+    def send_recv(self, packet, drain=False):
+        self.sent.append(bytes(packet))
+        key = (packet[0], packet[1])
+        if key in self.responses:
+            payload = self.responses[key]
+            return bytes([*key, OP_STATUS, len(payload)]) + payload
+        return bytes([*key, OP_ERROR, 1, 4])  # FuncNotSupp
+
+    def close(self):
+        pass
 
 
 class Headphones:
@@ -156,6 +178,41 @@ class BridgeTests(unittest.TestCase):
     def test_unsupported_control_is_rejected_before_write(self):
         with self.assertRaisesRegex(ValueError, "unavailable"):
             update_device(Headphones(), "eq", [0, 0, 0])
+
+
+class RegistryTests(unittest.TestCase):
+    """Run the bridge over every device config the library registers."""
+
+    def test_every_device_reads_without_crashing(self):
+        for key, module in DEVICES.items():
+            with self.subTest(device=key):
+                snapshot = read_device(BmapConnection(FakeTransport(), module))
+                self.assertEqual(snapshot["model"], module.DEVICE_INFO["name"])
+                self.assertIn("Battery", snapshot["unavailable"])
+                self.assertIsInstance(snapshot["readOnly"], list)
+
+    def test_direct_cnc_devices_expose_level_and_write_it(self):
+        transport = FakeTransport({(1, 5): bytes([11, 3, 1])})
+        device = BmapConnection(transport, qc_earbuds)
+        previous = read_device(device)
+        self.assertEqual(previous["cnc"], {"level": 3, "maximum": 10})
+        self.assertNotIn("audio", previous)
+        transport.responses[(1, 5)] = bytes([11, 6, 1])
+        snapshot, warning = apply_and_read(device, "noise", 6, previous)
+        self.assertIsNone(warning)
+        self.assertIn(bytes([1, 5, OP_SETGET, 2, 6, 1]), transport.sent)
+        self.assertEqual(snapshot["cnc"]["level"], 6)
+
+    def test_read_only_features_are_reported_and_never_written(self):
+        transport = FakeTransport()
+        device = BmapConnection(transport, nc700)
+        snapshot = read_device(device)
+        self.assertTrue({"eq", "sidetone", "multipoint"} <= set(snapshot["readOnly"]))
+        self.assertNotIn("noise", snapshot["readOnly"])
+        sent = len(transport.sent)
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            update_device(device, "eq", [0, 0, 0])
+        self.assertEqual(len(transport.sent), sent)
 
 
 if __name__ == "__main__":

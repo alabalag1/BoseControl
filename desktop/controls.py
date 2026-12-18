@@ -142,7 +142,12 @@ class Theme:
             else:
                 if glyph:
                     icon(c, glyph, p(14), (h-p(16))/2, p(16), fg)
-                c.create_text(w/2+(p(10) if glyph else 0), h/2, text=text, font=face, fill=fg)
+                label = text
+                f = font.Font(font=face)
+                room = w - p(20) - (p(28) if glyph else 0)
+                while len(label) > 1 and f.measure(label) > room:
+                    label = label[:-2] + "…"
+                c.create_text(w/2+(p(10) if glyph else 0), h/2, text=label, font=face, fill=fg)
 
         def hover(state):
             c.hover = state
