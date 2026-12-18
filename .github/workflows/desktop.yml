@@ -69,7 +69,8 @@ jobs:
       - run: bash macos/build_standalone.sh
       - name: Test the app from the zip, without the checkout
         run: |
-          test_dir="$(mktemp -d)"
+          # Resolve symlinks (/var -> /private/var) so module paths compare.
+          test_dir="$(cd "$(mktemp -d)" && pwd -P)"
           ditto -x -k dist/BoseControl-macOS-arm64.zip "$test_dir"
           app="$test_dir/BoseControl.app"
           codesign --verify --deep --strict "$app"
