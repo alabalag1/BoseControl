@@ -191,3 +191,18 @@ class TestUnknownDevice:
         from pybmap.devices import get_device
         with pytest.raises(BmapError, match="Unknown device type"):
             get_device("nonexistent")
+
+
+def test_duplicate_profile_labels_use_requested_id(mock_dev, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    profiles = {i: SimpleNamespace(name="None", configured=True, editable=True) for i in (4, 5)}
+    monkeypatch.setattr(mock_dev, "modes", lambda: profiles)
+    start = Mock(return_value=None)
+    monkeypatch.setattr(mock_dev, "_start", start)
+    mock_dev.set_mode(5)
+    start.assert_called_once_with("current_mode", bytes([5, 0]))
+    with pytest.raises(BmapError):
+        mock_dev.set_mode(6)
+    assert start.call_count == 1

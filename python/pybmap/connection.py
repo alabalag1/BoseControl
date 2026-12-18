@@ -261,17 +261,23 @@ class BmapConnection:
     # ── Write Operations ─────────────────────────────────────────────────────
 
     def set_mode(self, name, announce=False):
-        """Switch to a mode by name (preset or custom profile).
+        """Switch to a mode by name or by a reported profile index.
 
         Args:
-            name: Mode name (e.g. "quiet", "aware", or a custom profile name).
+            name: Mode name or integer ID (for profiles with identical labels).
             announce: If True, play voice prompt when switching.
         """
         preset = self._device.PRESET_MODES
-        name_lower = name.lower()
-        if name_lower in preset:
-            idx = preset[name_lower]["idx"]
+        if type(name) is int:
+            idx = name
+            if idx not in {item["idx"] for item in preset.values()}:
+                profile = self.modes().get(idx)
+                if not profile or not profile.configured or not profile.editable:
+                    raise BmapError("Unknown mode index: %s" % idx)
+        elif name.lower() in preset:
+            idx = preset[name.lower()]["idx"]
         else:
+            name_lower = name.lower()
             modes = self.modes()
             found = None
             for mode_idx, config in modes.items():

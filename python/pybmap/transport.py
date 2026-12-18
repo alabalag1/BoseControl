@@ -222,8 +222,8 @@ if sys.platform == "darwin":
 else:
     import socket
 
-    class LinuxRfcommTransport:
-        """Raw RFCOMM Bluetooth socket transport for Linux."""
+    class SocketRfcommTransport:
+        """Raw RFCOMM Bluetooth socket transport for Linux and Windows."""
 
         def __init__(self, mac, channel=RFCOMM_CHANNEL, timeout=3.0):
             self.mac = mac
@@ -234,13 +234,21 @@ else:
         def connect(self):
             """Open the RFCOMM socket to the device."""
             try:
-                self._sock = socket.socket(
-                    socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM
-                )
-                self._sock.settimeout(self.timeout)
-                self._sock.connect((self.mac, self.channel))
-            except (OSError, socket.error) as e:
-                self._sock = None
+                if sys.platform.startswith("linux") and not hasattr(socket, "AF_BLUETOOTH"):
+                    from . import linux
+                    self._sock = socket.socket(
+                        linux.AF_BLUETOOTH, socket.SOCK_STREAM, linux.BTPROTO_RFCOMM
+                    )
+                    self._sock.settimeout(self.timeout)
+                    linux.connect_rfcomm(self._sock, self.mac, self.channel)
+                else:
+                    self._sock = socket.socket(
+                        socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM
+                    )
+                    self._sock.settimeout(self.timeout)
+                    self._sock.connect((self.mac, self.channel))
+            except (OSError, ValueError) as e:
+                self.close()
                 raise BmapConnectionError(
                     "Failed to connect to %s: %s" % (self.mac, e)
                 ) from e
@@ -258,9 +266,11 @@ else:
             if not self._sock:
                 raise BmapConnectionError("Not connected")
             try:
-                self._sock.send(packet)
+                self._sock.sendall(packet)
                 time.sleep(0.2)
                 data = self._sock.recv(4096)
+                if not data:
+                    raise BmapConnectionError('Headphones disconnected')
             except socket.timeout:
                 raise BmapTimeoutError("No response from device")
             except OSError as e:
@@ -288,5 +298,8 @@ else:
             self.close()
 
 
+    LinuxRfcommTransport = SocketRfcommTransport  # backwards compatibility
+
+
 # Dynamically map RfcommTransport based on OS
-RfcommTransport = MacOsRfcommTransport if sys.platform == "darwin" else LinuxRfcommTransport
+RfcommTransport = MacOsRfcommTransport if sys.platform == "darwin" else SocketRfcommTransport

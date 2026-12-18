@@ -1,4 +1,4 @@
-"""Auto-detect paired BMAP devices (Linux/macOS)."""
+"""Auto-detect paired BMAP devices (Linux/macOS/Windows)."""
 
 import sys
 
@@ -33,6 +33,9 @@ if sys.platform == "darwin":
             return (mac, device_type)
 
         return (None, None)
+
+elif sys.platform == "win32":
+    from .windows import find_bmap_device
 
 else:
     import re
