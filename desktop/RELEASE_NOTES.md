@@ -16,7 +16,7 @@ Pair and connect the headphones in your system's Bluetooth settings first, then 
 
 ## Supported headphones
 
-The apps support every model in upstream `pybmap` 0.6.0: QC Ultra Headphones 2, QC Headphones (2nd Gen), QC Ultra Earbuds 2, QuietComfort Headphones, QuietComfort 45, QuietComfort Earbuds, QuietComfort 35 / 35 II, Ultra Open Earbuds and Noise Cancelling Headphones 700. See the [README](https://github.com/alabalag1/BoseControl/tree/{{TAG}}#what-the-apps-control) for what each model can change.
+The apps support every model in upstream `pybmap` 0.6.0: QC Ultra Headphones 2, QC Headphones (2nd Gen), QC Ultra Earbuds 2, QuietComfort Headphones, QuietComfort 45, QuietComfort Earbuds, QuietComfort 35 / 35 II, Ultra Open Earbuds and Noise Cancelling Headphones 700. See the [README](https://github.com/alabalag1/BoseControl/tree/{{TAG}}#supported-headphones) for what each model can change.
 
 ## Testing status
 

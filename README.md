@@ -1,112 +1,98 @@
-# BoseControl
+# Bose Control
 
-Desktop apps for Bose headphones on macOS, Windows and Linux, built on
+**Control Bose headphones from macOS, Windows and Linux. No Bose app, no account, no cloud.**
+
+Noise cancellation, listening modes, EQ, immersive audio and headphone
+preferences, over a direct Bluetooth connection. Built on
 [aaronsb/bosectl](https://github.com/aaronsb/bosectl).
 
-> **Built on [aaronsb/bosectl](https://github.com/aaronsb/bosectl).** This
-> repository started as a fork of it and keeps its full source and commit
-> history. The BMAP protocol research, the Python, Rust and C++ libraries, the CLIs,
-> the device catalog and the per-device support all come from
-> [Aaron Bockelie](https://github.com/aaronsb) and the upstream contributors.
-> Credit for making Bose headphones controllable without the vendor app
-> belongs to them. Please star and support the
+<p align="center">
+  <img src="docs/media/macos-listening.png" alt="Bose Control on macOS: listening modes and noise control" width="49%">
+  <img src="docs/media/macos-equalizer.png" alt="Bose Control on macOS: three-band equalizer" width="49%">
+</p>
+<p align="center">
+  <img src="docs/media/windows-listening.png" alt="Bose Control on Windows: listening dashboard" width="70%">
+</p>
+<p align="center"><sub>macOS (top) and Windows (bottom), shown with example device data.</sub></p>
+
+<p align="center">
+  <a href="https://github.com/alabalag1/BoseControl/releases/latest"><b>Download the latest release</b></a>
+  ·
+  <a href="#supported-headphones">Supported headphones</a>
+  ·
+  <a href="#build-from-source">Build from source</a>
+  ·
+  <a href="#credits">Credits</a>
+</p>
+
+[![Latest release](https://img.shields.io/github/v/release/alabalag1/BoseControl?label=release)](https://github.com/alabalag1/BoseControl/releases/latest)
+[![Desktop packages](https://github.com/alabalag1/BoseControl/actions/workflows/desktop.yml/badge.svg)](https://github.com/alabalag1/BoseControl/actions/workflows/desktop.yml)
+[![Tests](https://github.com/alabalag1/BoseControl/actions/workflows/test.yml/badge.svg)](https://github.com/alabalag1/BoseControl/actions/workflows/test.yml)
+[![Platform: macOS / Windows / Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue.svg)](#download)
+[![Built on aaronsb/bosectl](https://img.shields.io/badge/built%20on-aaronsb%2Fbosectl-181717?logo=github)](https://github.com/aaronsb/bosectl)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> **Built on [aaronsb/bosectl](https://github.com/aaronsb/bosectl).** The BMAP
+> protocol research, the Python, Rust and C++ libraries, the CLIs and the
+> device support come from [Aaron Bockelie](https://github.com/aaronsb) and
+> the upstream contributors. Bose Control is a set of desktop front ends to
+> that work. This repository started as a fork and keeps upstream's full
+> source and history. Please star and support the
 > [upstream project](https://github.com/aaronsb/bosectl).
 >
-> BoseControl adds graphical apps on top of upstream's `pybmap` library:
->
-> - **Bose Control for macOS**, a native SwiftUI app
-> - **Bose Control for Windows and Linux**, a portable Tk app (`.exe` and AppImage)
-> - Windows Bluetooth support in `pybmap`: RFCOMM sockets and paired-device discovery
-> - A Linux RFCOMM fallback for Python builds without BlueZ headers, as bundled in the AppImage
-> - USB detection of attached Bose headphones in all three apps
->
-> BoseControl tracks upstream releases. It currently includes upstream
-> **v0.6.0**. Protocol, library and device-support changes belong
-> [upstream](https://github.com/aaronsb/bosectl/blob/main/CONTRIBUTING.md);
-> report app issues in this repository.
->
-> Neither project is affiliated with or endorsed by Bose Corporation. "Bose"
-> and product names are trademarks of their owners and are used only to
-> identify compatible hardware.
+> Not affiliated with or endorsed by Bose Corporation. "Bose" and product
+> names are trademarks of their owners, used only to identify compatible
+> hardware.
 
-[![Upstream: aaronsb/bosectl](https://img.shields.io/badge/upstream-aaronsb%2Fbosectl-181717?logo=github)](https://github.com/aaronsb/bosectl)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Upstream release](https://img.shields.io/github/v/release/aaronsb/bosectl?label=upstream%20release)](https://github.com/aaronsb/bosectl/releases/latest)
-[![Devices](https://img.shields.io/badge/Devices-8_supported_·_39_known-green)](docs/architecture.md#device-catalog)
-[![Python 3](https://img.shields.io/badge/Python-3-3572A5.svg)](python/)
-[![Rust](https://img.shields.io/badge/Rust-1.70+-DEA584.svg)](rust/)
-[![C++17](https://img.shields.io/badge/C++-17-f34b7d.svg)](cpp/)
-[![Platform: Windows / Linux / macOS](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)](#)
+## Download
 
-**Control Bose headphones from Windows, Linux and macOS, with no cloud account required.**
+Get the files from the [latest release](https://github.com/alabalag1/BoseControl/releases/latest).
+Each app is self-contained: nothing else to install.
 
-![bosectl CLI](docs/media/screenshot.png)
+| Platform | File | First launch |
+| --- | --- | --- |
+| **macOS 14+** (Apple silicon) | `BoseControl-macOS-arm64.zip` | Unzip and move **BoseControl.app** to Applications. The app is not notarized, so macOS blocks the first launch: open **System Settings → Privacy & Security** and choose **Open Anyway**. Allow Bluetooth when asked. |
+| **Windows 10/11** (x64) | `BoseControl.exe` | Portable, with no installer. It is unsigned, so SmartScreen may ask you to confirm with **More info → Run anyway**. |
+| **Linux** x86-64 (glibc) | `BoseControl-x86_64.AppImage` | `chmod +x BoseControl-x86_64.AppImage`, then run it. Needs BlueZ and an X11 or XWayland desktop. Without FUSE, add `--appimage-extract-and-run`. |
 
-Libraries in Python, Rust, and C++ implementing the Bose BMAP protocol
-over Bluetooth RFCOMM. Full control over noise cancellation, EQ, spatial
-audio, button mapping, profiles, and device settings through a direct
-connection to the headphones.
+`SHA256SUMS` in the release lists each file's checksum
+(`shasum -a 256 -c SHA256SUMS` on macOS, `sha256sum -c SHA256SUMS` on Linux).
 
-**Want a desktop app?** The [Bose Control apps](#desktop-apps) in this repository
-run on macOS, Windows and Linux. Upstream's author also maintains
-[bosectl-qt](https://github.com/aaronsb/bosectl-qt), a Qt6 system tray app
-for Linux built on the C++ library: noise cancellation, modes, EQ, and battery
-reporting through BlueZ. On Arch it's in the AUR as `bosectl-qt`.
+## Getting started
 
-> **This is not an exploit.** We use the BMAP protocol's standard SETGET
-> operator, which the headphones accept without authentication. No keys
-> are extracted, no encryption is broken, no traffic is replayed.
+1. Pair and connect the headphones in your system's Bluetooth settings.
+2. Open Bose Control. It finds connected, supported headphones by itself:
+   - **macOS** by product ID.
+   - **Linux** through BlueZ (`bluetoothctl`).
+   - **Windows** by the paired device name. If you renamed the headphones,
+     or the wrong pair is picked, use **Connect manually** with the model and
+     the classic Bluetooth address.
+3. Change settings. Toggles and choices apply immediately. Sliders apply
+   when you press **Apply** or **Apply EQ**.
 
-## Supported Devices
+If Bose Control can't connect, close other programs on the same computer
+that talk to the headphones (such as `bosectl` or a second Bose Control
+window), then use **Refresh** or **Find headphones** again.
 
-| Device                      | NC Control                            | EQ     | Spatial        | Profiles              | Buttons                | Status             |
-| --------------------------- | ------------------------------------- | ------ | -------------- | --------------------- | ---------------------- | ------------------ |
-| **QC Ultra Headphones 2**   | CNC 0-10 slider                       | 3-band | room/head      | 7 custom slots        | Shortcut remap         | Verified           |
-| **QC Ultra Earbuds 2**      | CNC 0-10 (verified)                   | inherited | modes verified | inherited           | inherited              | Battery/status/modes/CNC verified (`edith`) |
-| **QuietComfort Headphones** | CNC 0-10 + Wind Block via ModeConfig  | 3-band | field observed | 2 user slots observed | —                      | Verified (`prince`) |
-| **QuietComfort 35 / 35 II** | ANR off/high/wind/low                 | —      | —              | —                     | Action remap (VPA/ANC) | Verified           |
-| **QuietComfort Earbuds**    | CNC 0-10 via direct SETGET            | 3-band | —              | 4 fixed modes         | Remap                  | Verified (`lando`) |
-| **QuietComfort 45**         | CNC 0-10 via ModeConfig               | 3-band | —              | 2 user slots          | Remap                  | Verified (`duran`) |
-| **Ultra Open Earbuds**      | — (open-ear)                          | 3-band | —              | switch only           | —                      | Partial (`serena`), from device report |
-| **Noise Cancelling Headphones 700** | CNC 0-10 via direct SETGET    | read   | —              | —                     | —                      | Verified (`goodyear`) |
+## Features
 
-### Device Roadmap
+- **Listening modes:** switch presets and your custom modes.
+- **Noise control:** cancellation level, ANC on/off and wind block, where
+  the model has them.
+- **Immersive audio:** off, still or motion on models that support it.
+- **Three-band EQ**, with a response curve on Windows and Linux.
+- **Preferences:** sidetone, multipoint, auto-pause, auto-answer and voice
+  prompts.
+- **Battery and status** at a glance.
+- **USB detection:** shows headphones attached by USB cable. On macOS it
+  also controls USB playback volume and mute.
+- **Safe by design:** each change re-reads only that setting. A failed write
+  is never replayed automatically. Settings the library cannot yet write
+  safely are shown read-only.
 
-The library includes a [device catalog](docs/architecture.md#device-catalog)
-of all known BMAP-capable Bose products. These are recognized by Bluetooth
-product ID but don't have tested configurations yet — contributions welcome:
+## Supported headphones
 
-| Device                          | Codename  | Category   | PID      |
-| ------------------------------- | --------- | ---------- | -------- |
-| QuietComfort Ultra Headphones   | lonestarr | Headphones | `0x4066` |
-| QuietComfort Earbuds II         | smalls    | Earbuds    | `0x4064` |
-| QuietComfort Ultra Earbuds      | scotty    | Earbuds    | `0x4072` |
-| SoundLink Flex                  | phelps    | Speaker    | `0xBC59` |
-| SoundLink Flex 2                | mathers   | Speaker    | `0xBC61` |
-
-Adding a new device is usually a configuration entry; devices with different
-payload layouts may need a parser/builder pair.
-See [Adding a New Device](docs/architecture.md#adding-a-new-device).
-
-## Desktop apps
-
-**Download:** the [latest release](https://github.com/alabalag1/BoseControl/releases/latest)
-has the macOS app (`BoseControl-macOS-arm64.zip`), the Windows app
-(`BoseControl.exe`) and the Linux AppImage, plus `SHA256SUMS`. None of them
-is signed by a registered developer. On first launch macOS asks you to
-allow the app under System Settings → Privacy & Security → **Open Anyway**,
-and Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
-
-The apps are front ends to upstream's `pybmap` library. All three use the
-same Python bridge (`macos/bridge.py`). It holds one RFCOMM connection open
-between actions, re-reads only the setting that changed, and never replays
-a write after a failure.
-
-### What the apps control
-
-The apps offer only what the library supports for the connected model. A
-setting the library reads but has not verified writing on hardware appears
-read-only. These are NC 700's EQ, sidetone and multipoint.
+The apps show only the controls the connected model supports.
 
 | Model | Noise control in the apps | Modes | EQ | Other |
 | --- | --- | --- | --- | --- |
@@ -119,89 +105,117 @@ read-only. These are NC 700's EQ, sidetone and multipoint.
 | Ultra Open Earbuds | — | Fixed modes | 3-band | Multipoint, prompts |
 | Noise Cancelling Headphones 700 | Level 0–10 (direct) | — | Read-only | Sidetone and multipoint read-only |
 
-The apps were developed with QC Ultra Headphones 2. Support for the other
-models rests on upstream's hardware reports and the library's tests. Those
-models have not been tried with these apps.
+
+Bose Control was developed and tested with **QC Ultra Headphones 2**.
+Support for the other models relies on upstream's hardware reports and the
+library's tests; they have not yet been tried with these apps. Reports are
+welcome in [issues](https://github.com/alabalag1/BoseControl/issues).
+
 On QuietComfort Headphones and QC45, the noise level belongs to the active
-mode. Upstream refuses to change it while a built-in preset such as Quiet or
-Aware is active. Switch to a custom mode first.
+mode. The library refuses to change it while a built-in preset such as Quiet
+or Aware is active. Switch to a custom mode first.
 
-### macOS
+### USB
 
-Bose Control is a SwiftUI app for macOS 14 and later. It uses the same
-Bluetooth backend as the Python CLI. The dashboard shows battery and the
-active listening mode, and the controls follow the connected model (see the
-[app support table](#what-the-apps-control)).
+| Feature | macOS | Windows and Linux |
+| --- | --- | --- |
+| USB detection | IOKit | Windows Configuration Manager or Linux sysfs |
+| USB playback volume and mute | In the app for a uniquely matched, writable USB output | Use system sound controls |
+| Battery, noise cancellation, EQ, modes and preferences | Bluetooth | Bluetooth |
 
-The release download is self-contained. It bundles Python 3.14 with PyObjC
-and `pybmap` inside the app, needs no other software, and runs on Apple
-silicon Macs. To build it yourself with Xcode or the macOS command line
-tools and [`uv`](https://docs.astral.sh/uv/) installed:
+USB detection and Bluetooth pairing are independent. If two devices are
+present, check the displayed names before changing settings. USB audio
+controls affect the named output and leave the default audio route unchanged.
+
+
+A charge-only cable carries no device information. USB detection and
+Bluetooth pairing are independent. If two devices are present, check the
+displayed names before changing settings.
+
+## How it works
+
+Bose headphones speak **BMAP** (Bose Messaging and Protocol) over Bluetooth
+RFCOMM. The protocol is organized into function blocks (groups of features)
+and operators (read, write, action). Bose gates SET (operator 0) behind
+cloud-mediated authentication. Upstream found that **SETGET** (operator 2)
+and **START** (operator 5) are unauthenticated on the Settings and
+AudioModes blocks, which covers every user-facing setting.
+
+How upstream found this:
+
+1. Connected over RFCOMM, probed all channels — channel 2 (QC Ultra 2) and 8 (QC35) responded with BMAP
+2. Captured Bluetooth HCI traffic while toggling settings in the Bose app
+3. DNS-hijacked the cloud API and noticed mode switching still worked — the app uses START, not SET
+4. Systematically tested every operator on every function block to map the auth boundary
+
+> **This is not an exploit.** BMAP's standard SETGET operator is accepted by
+> the headphones without authentication. No keys are extracted, no
+> encryption is broken, no traffic is replayed.
+
+```
+SwiftUI app (macOS) ─┐
+                     ├─ bridge.py ─ pybmap ─ RFCOMM ─ headphones
+Tk app (Win/Linux) ──┘
+```
+
+- **macOS:** a native SwiftUI app. It runs a bundled Python helper
+  (`macos/bridge.py` with `pybmap` and PyObjC/IOBluetooth) and keeps one
+  connection open between actions.
+- **Windows and Linux:** a Tk app with Python and `pybmap` packaged inside.
+  Windows uses native RFCOMM sockets and paired-device discovery. Linux uses
+  BlueZ sockets, with a fallback for Python builds compiled without
+  Bluetooth support.
+- **One bridge, all platforms:** `macos/bridge.py` turns app requests into
+  library calls and reports back a snapshot of what changed.
+
+Protocol details: [NOTES.md](NOTES.md), [docs/architecture.md](docs/architecture.md),
+the [QuietComfort Headphones](docs/quietcomfort-headphones-prince.md) and
+[QuietComfort 45](docs/quietcomfort-45-duran.md) reports.
+
+## Build from source
 
 ```bash
 git clone https://github.com/alabalag1/BoseControl.git
 cd BoseControl
-make macos-standalone       # dist/standalone/BoseControl.app and a zip
 ```
 
-For development, `make macos-app` instead builds `dist/BoseControl.app`
-against the checkout's own Python environment (run `make python-setup` first).
+### macOS
 
-Pair and connect your headphones in System Settings → Bluetooth. Allow
-Bluetooth access if macOS prompts, then use Refresh in the app. The
-development build uses the local Python environment selected at build
-time. Set `BOSECTL_PYTHON` to the path of another Python interpreter with PyObjC and
-IOBluetooth installed to use that interpreter.
+Needs Xcode or the command line tools, and [`uv`](https://docs.astral.sh/uv/).
 
-The app keeps its Python helper and Bluetooth connection open between actions,
-avoiding repeated connection setup. A failed operation releases the connection
-so the next request can reconnect; writes are never automatically replayed.
-The first connection still takes longer than subsequent changes. Run
-`make macos-test` to test bridge behavior and helper restart/timeout handling.
+```bash
+make macos-standalone   # self-contained dist/standalone/BoseControl.app + zip
+```
 
-To explore the controls without paired headphones, run
-`open -n dist/BoseControl.app --args --demo`.
+For development, build against the checkout's own Python environment instead:
+
+```bash
+make python-setup
+make macos-app          # dist/BoseControl.app, uses python/.venv
+open -n dist/BoseControl.app --args --demo   # explore without headphones
+make macos-test         # bridge and helper lifecycle tests
+```
+
+`BOSECTL_PYTHON` selects a different interpreter with PyObjC for the
+development build.
 
 ### Windows and Linux
 
-![Windows listening dashboard with example device data](docs/media/windows-listening.png)
+From macOS or Linux, with Python 3.10+, `uv`, `curl`, NSIS and SquashFS
+tools (`brew install makensis squashfs`, or `sudo apt install nsis squashfs-tools`):
 
-Both desktop packages include Python, Tk and the `pybmap` Bluetooth library.
-They communicate with the headphones directly. Neither requires the
-`bosectl` CLI, a separate Python installation or a cloud account.
+```bash
+python3 desktop/build.py   # dist/BoseControl.exe and dist/BoseControl-x86_64.AppImage
+python3 desktop/app.py     # or run directly with a local Python that has Tk
+```
 
-| Platform | File in `dist/` | Launch |
-| --- | --- | --- |
-| Windows ARM64 | `BoseControl-arm64.exe` | Double-click for native Windows Bluetooth |
-| Windows x64 | `BoseControl.exe` | Double-click the portable executable |
-| Linux x86-64 (glibc) | `BoseControl-x86_64.AppImage` | Run `chmod +x BoseControl-x86_64.AppImage` once, then `./BoseControl-x86_64.AppImage` |
+The first build downloads the target Python runtimes and a checksum-verified
+AppImage runtime. A native **Windows ARM64** build (`BoseControl-arm64.exe`)
+is built on Windows ARM64 with Python 3.13, Tk and PyInstaller 6.22.3:
+`python desktop/build_arm64.py`.
 
-The unsigned Windows executable extracts its files into a temporary directory
-for the lifetime of the app. If FUSE is unavailable on Linux, launch with
-`./BoseControl-x86_64.AppImage --appimage-extract-and-run`.
-
-Linux needs a graphical desktop with X11 or XWayland and BlueZ with
-`bluetoothctl` for discovery. Pair and connect the headphones in Bluetooth
-settings, then choose **Find headphones**. Windows matches the paired
-device name. If discovery misses renamed headphones or selects the wrong
-pair, use **Connect manually** with the model and classic Bluetooth address.
-
-The app shows the controls the connected model supports (see the
-[app support table](#what-the-apps-control)). **Connect manually** offers every
-model the library supports. Use **Apply EQ** or **Apply** to send slider
-changes. Other settings apply immediately.
-These builds are experimental pending testing with real headphones on each OS.
-
-The release packages are built by the desktop workflow, which also starts
-each one in CI. Pushing a `v*` tag builds the macOS, Windows and Linux apps,
-tests them and publishes the release. To build both packages on macOS or Linux, install Python 3.10+, `uv`, `curl`,
-NSIS and SquashFS tools (`brew install makensis squashfs` on macOS or
-`sudo apt install nsis squashfs-tools` on Ubuntu). Run
-`python3 desktop/build.py` from the repository root. The first build downloads
-the target Python runtimes and a checksum-verified AppImage runtime. To run directly with a local Python that includes Tk,
-use `python3 desktop/app.py`. The desktop workflow tests startup on both OSes.
-
-### Testing Windows ARM64 in Parallels
+<details>
+<summary><b>Testing the Windows app in Parallels with a Mac's headphones</b></summary>
 
 [Parallels Desktop 26 and later](https://kb.parallels.com/en/114686) share
 host audio without exposing the Mac Bluetooth radio to Windows. To exercise
@@ -224,25 +238,60 @@ To rebuild the ARM64 executable on Windows, use native ARM64 Python 3.13
 with working Tk and PyInstaller 6.22.3. From the project root run
 `python desktop/build_arm64.py`.
 
-### USB detection
+</details>
 
-Connect the headphones with a USB data cable. The macOS, Windows and Linux
-apps check for attached Bose devices every few seconds, even if Bluetooth is
-disconnected. A charge-only cable cannot carry device information.
+### Releases
 
-| Feature | macOS | Windows and Linux |
-| --- | --- | --- |
-| USB detection | IOKit | Windows Configuration Manager or Linux sysfs |
-| USB playback volume and mute | In the app for a uniquely matched, writable USB output | Use system sound controls |
-| Battery, noise cancellation, EQ, modes and preferences | Bluetooth | Bluetooth |
+The [desktop workflow](.github/workflows/desktop.yml) builds all three
+apps on every change. It starts each one in CI, and checks that the macOS
+app runs from its zip alone. Pushing a `v*` tag publishes a release with
+the three apps and `SHA256SUMS`.
 
-USB detection and Bluetooth pairing are independent. If two devices are
-present, check the displayed names before changing settings. USB audio
-controls affect the named output and leave the default audio route unchanged.
+## Library and CLI (from bosectl)
 
-## Quick Start
+This repository includes upstream's libraries and CLIs unchanged, apart from
+Windows support in the Python library. Upstream's
+[README](https://github.com/aaronsb/bosectl#readme) is the reference; the
+essentials are below.
 
-### Library Usage
+<details>
+<summary><b>Devices supported by the library</b></summary>
+
+| Device                      | NC Control                            | EQ     | Spatial        | Profiles              | Buttons                | Status             |
+| --------------------------- | ------------------------------------- | ------ | -------------- | --------------------- | ---------------------- | ------------------ |
+| **QC Ultra Headphones 2**   | CNC 0-10 slider                       | 3-band | room/head      | 7 custom slots        | Shortcut remap         | Verified           |
+| **QC Ultra Earbuds 2**      | CNC 0-10 (verified)                   | inherited | modes verified | inherited           | inherited              | Battery/status/modes/CNC verified (`edith`) |
+| **QuietComfort Headphones** | CNC 0-10 + Wind Block via ModeConfig  | 3-band | field observed | 2 user slots observed | —                      | Verified (`prince`) |
+| **QuietComfort 35 / 35 II** | ANR off/high/wind/low                 | —      | —              | —                     | Action remap (VPA/ANC) | Verified           |
+| **QuietComfort Earbuds**    | CNC 0-10 via direct SETGET            | 3-band | —              | 4 fixed modes         | Remap                  | Verified (`lando`) |
+| **QuietComfort 45**         | CNC 0-10 via ModeConfig               | 3-band | —              | 2 user slots          | Remap                  | Verified (`duran`) |
+| **Ultra Open Earbuds**      | — (open-ear)                          | 3-band | —              | switch only           | —                      | Partial (`serena`), from device report |
+| **Noise Cancelling Headphones 700** | CNC 0-10 via direct SETGET    | read   | —              | —                     | —                      | Verified (`goodyear`) |
+
+#### Device Roadmap
+
+The library includes a [device catalog](docs/architecture.md#device-catalog)
+of all known BMAP-capable Bose products. These are recognized by Bluetooth
+product ID but don't have tested configurations yet — contributions welcome:
+
+| Device                          | Codename  | Category   | PID      |
+| ------------------------------- | --------- | ---------- | -------- |
+| QuietComfort Ultra Headphones   | lonestarr | Headphones | `0x4066` |
+| QuietComfort Earbuds II         | smalls    | Earbuds    | `0x4064` |
+| QuietComfort Ultra Earbuds      | scotty    | Earbuds    | `0x4072` |
+| SoundLink Flex                  | phelps    | Speaker    | `0xBC59` |
+| SoundLink Flex 2                | mathers   | Speaker    | `0xBC61` |
+
+Adding a new device is usually a configuration entry; devices with different
+payload layouts may need a parser/builder pair.
+See [Adding a New Device](docs/architecture.md#adding-a-new-device).
+
+</details>
+
+<details>
+<summary><b>Library and CLI usage</b></summary>
+
+#### Library Usage
 
 ```python
 import pybmap
@@ -274,7 +323,7 @@ dev->set_anr("high");              // QC35
 dev->set_cnc(8);                   // CNC level 0-10 (0=max ANC)
 ```
 
-### CLI Usage
+#### CLI Usage
 
 ```bash
 # Auto-detects paired Bose device
@@ -290,7 +339,7 @@ When `BMAP_MAC` (or Python CLI alias `BOSE_MAC`) is set, also set
 `BMAP_DEVICE` to the matching config key. Device type is auto-detected only
 when the MAC address is auto-detected.
 
-### Device Catalog API
+#### Device Catalog API
 
 ```python
 import pybmap
@@ -312,23 +361,26 @@ pybmap.supported_devices()   # [wolfcastle, baywolf, duran, prince, wolverine, l
 pybmap.known_devices()       # full catalog
 ```
 
-## Installation
+</details>
 
-### Prerequisites
+<details>
+<summary><b>Installing the CLI</b></summary>
 
-#### Linux
+#### Prerequisites
+
+##### Linux
 
 - **Linux** with BlueZ (standard Bluetooth stack)
 - **Bluetooth** adapter (built-in or USB)
 - **Bose headphones** paired via `bluetoothctl`
 
-#### macOS
+##### macOS
 
 - **macOS** 10.15+
 - **Bluetooth** enabled in System Settings
 - **Bose headphones** paired/connected via System Settings
 
-### Installation (Python CLI)
+#### Installation (Python CLI)
 
 Run the installer for your platform. It checks prerequisites (PyObjC on macOS, a Bluetooth-capable Python on Linux) and symlinks `bosectl` into `/usr/local/bin`:
 
@@ -338,7 +390,7 @@ cd bosectl
 ./linux_install.sh    # or ./macOS_install.sh
 ```
 
-### With pipx (Linux, macOS)
+#### With pipx (Linux, macOS)
 
 Installs `bosectl` into its own environment and puts it on your `PATH`. On macOS this also pulls in PyObjC.
 
@@ -347,7 +399,7 @@ git clone https://github.com/aaronsb/bosectl.git
 pipx install ./bosectl/python
 ```
 
-### From Release Binaries (Linux)
+#### From Release Binaries (Linux)
 
 ```bash
 # Download from GitHub releases
@@ -358,14 +410,14 @@ chmod +x bmapctl-rust-linux-x86_64
 sudo cp bmapctl-rust-linux-x86_64 /usr/local/bin/bmapctl
 ```
 
-### From crates.io (Rust, Linux)
+#### From crates.io (Rust, Linux)
 
 ```bash
 cargo install bose-bmap   # installs the bmapctl binary
 cargo add bose-bmap       # use as a library; the import is still `use bmap::`
 ```
 
-### From Source
+#### From Source
 
 The C++ build and `make test` need the BlueZ development headers, plus CMake and a Rust toolchain:
 
@@ -384,7 +436,7 @@ make artifacts     # Build release binaries + SHA256SUMS
 
 See `make help` for all targets.
 
-### Pairing
+#### Pairing
 
 If your headphones aren't already paired:
 
@@ -400,7 +452,10 @@ bluetoothctl
 `bosectl` auto-detects paired Bose devices by their BMAP service UUID —
 no MAC address configuration needed, even with renamed headphones.
 
-## Architecture
+</details>
+
+<details>
+<summary><b>Library architecture</b></summary>
 
 Three libraries sharing the same layered design:
 
@@ -420,44 +475,23 @@ device-specific parsers and builders.
 
 Full documentation: **[docs/architecture.md](docs/architecture.md)**
 
-## How It Works
+</details>
 
-Bose headphones speak **BMAP** (Bose Messaging and Protocol) over
-Bluetooth RFCOMM. The protocol is organized into function blocks
-(groups of features) and operators (read, write, action).
-
-The key insight: while Bose gates SET (operator 0) behind cloud-mediated
-ECDH authentication, **SETGET** (operator 2) and **START** (operator 5)
-are unauthenticated on the Settings and AudioModes blocks. This gives
-full control over every user-facing setting.
-
-Full protocol reference: **[NOTES.md](NOTES.md)**,
-**[QuietComfort Headphones notes](docs/quietcomfort-headphones-prince.md)**, and
-**[QuietComfort 45 notes](docs/quietcomfort-45-duran.md)**.
-
-### How We Found This
-
-1. Connected over RFCOMM, probed all channels — channel 2 (QC Ultra 2) and 8 (QC35) responded with BMAP
-2. Captured Bluetooth HCI traffic while toggling settings in the Bose app
-3. DNS-hijacked the cloud API and noticed mode switching still worked — the app uses START, not SET
-4. Systematically tested every operator on every function block to map the auth boundary
-
-## Project Structure
+## Repository layout
 
 ```
-├── python/pybmap/       # Python library + bosectl CLI (upstream; fork adds windows.py, linux.py, usb.py)
+├── macos/               # Bose Control for macOS + the shared Python bridge
+├── desktop/             # Bose Control for Windows and Linux, packaging, tests
+├── python/pybmap/       # Python library + bosectl CLI (upstream; Windows support added here)
 ├── rust/src/            # Rust library + bmapctl CLI (upstream)
 ├── cpp/src/             # C++ library + bmapctl CLI (upstream)
-├── macos/               # Bose Control for macOS + the shared Python bridge (fork)
-├── desktop/             # Bose Control for Windows and Linux, packaging, tests (fork)
 ├── conformance/         # Cross-language conformance cases (upstream)
-├── docs/                # Architecture guide, device docs
-├── NOTES.md             # Protocol reverse engineering notes
-├── Makefile             # Build, test, release across all languages
-└── fixtures/            # Captured protocol data
+├── docs/                # Architecture guide, device reports, screenshots
+├── NOTES.md             # Protocol reverse-engineering notes (upstream)
+└── Makefile             # Build, test and release targets (`make help`)
 ```
 
-## Building & Releasing
+## Development
 
 ```bash
 make test                       # All tests (Python, Rust, C++)
@@ -466,24 +500,31 @@ make release VERSION=vX.Y.Z     # Test → build → tag main and create the Git
 make clean                      # Remove all build artifacts
 ```
 
+Agents working on the code also read [AGENTS.md](AGENTS.md).
+
 ## Contributing
 
-Library, protocol and device-support changes belong in
-[aaronsb/bosectl](https://github.com/aaronsb/bosectl). Its
-[CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs to show,
-and upstream pull requests target its `integration` branch. Agents working
-on the code also read [AGENTS.md](AGENTS.md). Open issues and pull requests
-for the macOS, Windows and Linux apps (`macos/`, `desktop/`) in
-[BoseControl](https://github.com/alabalag1/BoseControl/issues).
+- **Apps** (`macos/`, `desktop/`): open issues and pull requests here, in
+  [BoseControl](https://github.com/alabalag1/BoseControl/issues).
+- **Protocol, library and device support:** contribute
+  [upstream](https://github.com/aaronsb/bosectl). Its
+  [CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs to show,
+  and upstream pull requests target its `integration` branch.
 
-## Acknowledgements
+Hardware reports for models not yet tried with the apps are especially
+welcome.
+
+## Credits
 
 - [Aaron Bockelie](https://github.com/aaronsb) and the
-  [upstream contributors](https://github.com/aaronsb/bosectl/graphs/contributors)
-  for the BMAP reverse-engineering, the libraries and the device reports
-  BoseControl builds on.
+  [bosectl contributors](https://github.com/aaronsb/bosectl/graphs/contributors)
+  for the BMAP reverse-engineering, the libraries and the device reports.
+- Upstream's author also maintains
+  [bosectl-qt](https://github.com/aaronsb/bosectl-qt), a Qt6 tray app for
+  Linux built on the C++ library.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The copyright is Aaron Bockelie's, as upstream.
-The app additions in BoseControl are released under the same license.
+MIT. See [LICENSE](LICENSE). The copyright is Aaron Bockelie's, as
+upstream. The app additions in Bose Control are released under the same
+license.
