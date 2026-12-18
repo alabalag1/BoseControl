@@ -82,11 +82,15 @@ def read_device(device, *, fields=None, previous=None):
     if device.has_feature("current_mode"):
         if fields is None:
             modes = {entry["idx"]: name for name, entry in device.preset_modes.items()}
+            # Devices without editable slots (QC Earbuds, Ultra Open) have
+            # fixed modes beyond the presets, marked not editable; list them.
+            fixed = getattr(getattr(device, "_device", None), "EDITABLE_SLOTS", None) == []
             if device.has_feature("get_all_modes"):
                 read("profiles", "Custom modes", lambda: [
                     {"id": p.mode_idx, "name": p.name, "command": p.name}
                     for p in device.profiles()
-                    if p.editable and p.configured and p.name and p.mode_idx not in modes
+                    if (p.editable or fixed) and p.configured and p.mode_idx not in modes
+                    and p.name.strip().lower() not in ("", "none")
                 ])
             snapshot["profiles"] = [
                 {"id": idx, "name": name.capitalize(), "command": name}

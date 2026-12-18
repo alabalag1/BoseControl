@@ -391,7 +391,9 @@ class BmapConnection:
             idx = name
             if idx not in {item["idx"] for item in preset.values()}:
                 profile = self.modes().get(idx)
-                if not profile or not profile.configured or not profile.editable:
+                # Fixed (non-editable) modes on QC Earbuds and Ultra Open
+                # are switchable too; only unconfigured slots are refused.
+                if not profile or not profile.configured:
                     raise BmapError("Unknown mode index: %s" % idx)
         elif name.lower() in preset:
             idx = preset[name.lower()]["idx"]

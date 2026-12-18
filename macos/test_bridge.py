@@ -7,14 +7,22 @@ from types import SimpleNamespace
 import bridge
 from bridge import apply_and_read, read_device, update_device
 from pybmap.connection import BmapConnection
-from pybmap.constants import OP_ERROR, OP_SETGET, OP_STATUS
-from pybmap.devices import DEVICES, nc700, qc_earbuds
+from pybmap.constants import OP_ERROR, OP_GET, OP_RESULT, OP_SETGET, OP_START, OP_STATUS
+from pybmap.devices import DEVICES, nc700, qc45, qc_earbuds, ultra_open
 from pybmap.errors import BmapTimeoutError
 from pybmap.types import AudioSettings
 
 
+class Raw(bytes):
+    """A reply sent exactly as given, for drained multi-frame answers."""
+
+
 class FakeTransport:
-    """Answers registered [fblock.func] requests; every other one is refused."""
+    """Answers registered requests; every other one is refused.
+
+    responses maps (fblock, func) or (fblock, func, op) to a STATUS payload,
+    an (op, payload) tuple, or Raw bytes.
+    """
 
     def __init__(self, responses=None):
         self.responses = responses or {}
@@ -23,13 +31,20 @@ class FakeTransport:
     def send_recv(self, packet, drain=False):
         self.sent.append(bytes(packet))
         key = (packet[0], packet[1])
-        if key in self.responses:
-            payload = self.responses[key]
-            return bytes([*key, OP_STATUS, len(payload)]) + payload
-        return bytes([*key, OP_ERROR, 1, 4])  # FuncNotSupp
+        reply = self.responses.get((*key, packet[2]), self.responses.get(key))
+        if reply is None:
+            return bytes([*key, OP_ERROR, 1, 4])  # FuncNotSupp
+        if isinstance(reply, Raw):
+            return bytes(reply)
+        op, payload = reply if isinstance(reply, tuple) else (OP_STATUS, reply)
+        return bytes([*key, op, len(payload)]) + payload
 
     def close(self):
         pass
+
+
+def mode_frames(*configs):
+    return Raw(b"".join(bytes([31, 6, OP_STATUS, len(c)]) + c for c in configs))
 
 
 class Headphones:
@@ -213,6 +228,69 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "read-only"):
             update_device(device, "eq", [0, 0, 0])
         self.assertEqual(len(transport.sent), sent)
+
+
+class ModeConfigTests(unittest.TestCase):
+    """Real-shaped ModeConfig frames, from upstream's connection tests."""
+
+    # QC45 47-byte STATUS: idx 3, editable+configured, "Music", cnc 5.
+    MUSIC = (bytes([3, 0, 0, 1, 1, 0]) + b"Music".ljust(32, b"\x00")
+             + bytes([0, 0, 0, 0, 5, 0, 0, 0, 0]))
+    QUIET = (bytes([0, 0, 0, 0, 1, 0]) + b"Quiet".ljust(32, b"\x00")
+             + bytes([0, 0, 0, 0, 0, 0, 0, 0, 0]))
+    # Ultra Open 48-byte STATUS: idx 1, configured but not editable, "Still".
+    STILL = bytes([1, 0, 0, 0, 1, 0]) + b"Still".ljust(32, b"\x00") + bytes(10)
+
+    def qc45(self, active):
+        return FakeTransport({
+            (31, 3, OP_GET): bytes([active]),
+            (31, 1): mode_frames(self.QUIET, self.MUSIC),
+            (31, 6): self.MUSIC,
+            (1, 5): bytes([11, 5, 1]),
+        })
+
+    def test_fixed_modes_are_listed_and_switchable(self):
+        transport = FakeTransport({(31, 3, OP_GET): bytes([0]), (31, 1): mode_frames(self.STILL),
+                                   (31, 3, OP_START): (OP_RESULT, b"")})
+        device = BmapConnection(transport, ultra_open)
+        snapshot = read_device(device)
+        self.assertEqual([(p["id"], p["name"]) for p in snapshot["profiles"]], [(1, "Still")])
+        _, warning = apply_and_read(device, "mode", 1, snapshot)
+        # The fake has no EQ reply, so only the re-read can warn, not the switch.
+        self.assertNotIn("mode", (warning or "").lower())
+        self.assertIn(bytes([31, 3, OP_START, 2, 1, 0]), transport.sent)
+
+    def test_editable_slot_devices_still_hide_non_editable_extras(self):
+        snapshot = read_device(BmapConnection(self.qc45(3), qc45))
+        names = [p["name"] for p in snapshot["profiles"]]
+        self.assertIn("Music", names)
+        self.assertEqual(snapshot["cnc"], {"level": 5, "maximum": 10})
+
+    def test_qc45_noise_writes_the_active_custom_mode(self):
+        transport = self.qc45(3)
+        device = BmapConnection(transport, qc45)
+        previous = read_device(device)
+        _, warning = apply_and_read(device, "noise", 7, previous)
+        self.assertIsNone(warning)
+        write = next(p for p in transport.sent if p[:3] == bytes([31, 6, OP_SETGET]))
+        self.assertEqual(write[3], 39)
+        self.assertEqual((write[4], write[4 + 35]), (3, 7))
+
+    def test_qc45_noise_on_a_preset_warns_without_writing(self):
+        transport = self.qc45(0)
+        device = BmapConnection(transport, qc45)
+        _, warning = apply_and_read(device, "noise", 7, read_device(device))
+        self.assertIn("not editable", warning)
+        self.assertFalse(any(p[2] == OP_SETGET for p in transport.sent))
+
+    def test_nc700_noise_is_writable_through_direct_cnc(self):
+        transport = FakeTransport({(1, 5): bytes([11, 2, 1])})
+        device = BmapConnection(transport, nc700)
+        previous = read_device(device)
+        self.assertNotIn("noise", previous["readOnly"])
+        _, warning = apply_and_read(device, "noise", 4, previous)
+        self.assertIsNone(warning)
+        self.assertIn(bytes([1, 5, OP_SETGET, 2, 4, 1]), transport.sent)
 
 
 if __name__ == "__main__":

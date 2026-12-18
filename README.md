@@ -103,9 +103,9 @@ read-only. These are NC 700's EQ, sidetone and multipoint.
 | QC Ultra Earbuds 2 | Same as QC Ultra Headphones 2 | Presets and custom | 3-band | Same as QC Ultra Headphones 2 |
 | QuietComfort Headphones | Level, written through the current mode | Presets and custom | 3-band | Voice prompts |
 | QuietComfort 45 | Level, written through the current mode | Presets and custom | 3-band | Sidetone, multipoint, prompts |
-| QuietComfort Earbuds | Level 0–10 (direct) | Presets and custom | 3-band | Sidetone, multipoint, prompts |
+| QuietComfort Earbuds | Level 0–10 (direct) | Fixed modes | 3-band | Sidetone, multipoint, prompts |
 | QuietComfort 35 / 35 II | Off, low, wind or high | — | — | Sidetone, prompts |
-| Ultra Open Earbuds | — | Modes the earbuds report | 3-band | Multipoint, prompts |
+| Ultra Open Earbuds | — | Fixed modes | 3-band | Multipoint, prompts |
 | Noise Cancelling Headphones 700 | Level 0–10 (direct) | — | Read-only | Sidetone and multipoint read-only |
 
 The apps were developed with QC Ultra Headphones 2. Support for the other
