@@ -3,16 +3,19 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # A tag such as v0.6.0-apps.1 builds, tests and publishes a release.
+    # Path filters do not apply to tag pushes.
+    tags: ['v*']
     paths:
       - desktop/**
+      - macos/**
       - python/pybmap/**
-      - macos/bridge.py
       - .github/workflows/desktop.yml
   pull_request:
     paths:
       - desktop/**
+      - macos/**
       - python/pybmap/**
-      - macos/bridge.py
       - .github/workflows/desktop.yml
 
 permissions:
@@ -55,3 +58,64 @@ jobs:
           chmod +x BoseControl-x86_64.AppImage
           xvfb-run -a ./BoseControl-x86_64.AppImage --appimage-extract-and-run --smoke-test
           xvfb-run -a /usr/bin/python3 -m unittest discover -s desktop
+  macos:
+    # macos-latest is Apple silicon; the app is built for arm64.
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Builds the app, checks the bundled helper starts, ad-hoc signs, zips.
+      - run: bash macos/build_standalone.sh
+      - name: Test the app from the zip, without the checkout
+        run: |
+          test_dir="$(mktemp -d)"
+          ditto -x -k dist/BoseControl-macOS-arm64.zip "$test_dir"
+          app="$test_dir/BoseControl.app"
+          codesign --verify --deep --strict "$app"
+          resources="$app/Contents/Resources"
+          cd /
+          env -i HOME=/var/empty PATH=/usr/bin:/bin "$resources/python/bin/python3.14" -B -E -s -c "
+          import sys; sys.path.insert(0, '$resources')
+          import objc, IOBluetooth, pybmap, bridge
+          for module in (objc, IOBluetooth, pybmap, bridge):
+              assert module.__file__.startswith('$resources'), module.__file__
+          print('helper imports from the bundle; pyobjc', objc.__version__)"
+          if grep -rIl "$GITHUB_WORKSPACE" "$app"; then
+              echo "The app refers to the build checkout" >&2
+              exit 1
+          fi
+          # Demo mode shows the UI without Bluetooth; it must stay up.
+          "$app/Contents/MacOS/BoseControl" --demo &
+          pid=$!
+          sleep 8
+          kill -0 "$pid"
+          kill "$pid"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoseControl-macOS
+          path: dist/BoseControl-macOS-arm64.zip
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [smoke, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd assets
+          sha256sum BoseControl-macOS-arm64.zip BoseControl.exe BoseControl-x86_64.AppImage > SHA256SUMS
+          cat SHA256SUMS
+          sed "s/{{TAG}}/$TAG/g" ../desktop/RELEASE_NOTES.md > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+              --title "Bose Control $TAG" --notes-file notes.md \
+              BoseControl-macOS-arm64.zip BoseControl.exe BoseControl-x86_64.AppImage SHA256SUMS

@@ -86,6 +86,13 @@ See [Adding a New Device](docs/architecture.md#adding-a-new-device).
 
 ## Desktop apps (this fork)
 
+**Download:** the [latest release](https://github.com/alabalag1/bosectl/releases/latest)
+has the macOS app (`BoseControl-macOS-arm64.zip`), the Windows app
+(`BoseControl.exe`) and the Linux AppImage, plus `SHA256SUMS`. None of them
+is signed by a registered developer. On first launch macOS asks you to
+allow the app under System Settings → Privacy & Security → **Open Anyway**,
+and Windows SmartScreen may ask you to confirm with **More info → Run anyway**.
+
 The apps are front ends to upstream's `pybmap` library. All three use the
 same Python bridge (`macos/bridge.py`). It holds one RFCOMM connection open
 between actions, re-reads only the setting that changed, and never replays
@@ -122,20 +129,24 @@ Bluetooth backend as the Python CLI. The dashboard shows battery and the
 active listening mode, and the controls follow the connected model (see the
 [app support table](#what-the-apps-control)).
 
-With Xcode or the macOS command line tools and Python 3 installed, run:
+The release download is self-contained. It bundles Python 3.14 with PyObjC
+and `pybmap` inside the app, needs no other software, and runs on Apple
+silicon Macs. To build it yourself with Xcode or the macOS command line
+tools and [`uv`](https://docs.astral.sh/uv/) installed:
 
 ```bash
 git clone https://github.com/alabalag1/bosectl.git
 cd bosectl
-make python-setup
-make macos-app
-open dist/BoseControl.app
+make macos-standalone       # dist/standalone/BoseControl.app and a zip
 ```
 
+For development, `make macos-app` instead builds `dist/BoseControl.app`
+against the checkout's own Python environment (run `make python-setup` first).
+
 Pair and connect your headphones in System Settings → Bluetooth. Allow
-Bluetooth access if macOS prompts, then use Refresh in the app. The app
-uses the local Python environment selected at build time. Set
-`BOSECTL_PYTHON` to the path of another Python interpreter with PyObjC and
+Bluetooth access if macOS prompts, then use Refresh in the app. The
+development build uses the local Python environment selected at build
+time. Set `BOSECTL_PYTHON` to the path of another Python interpreter with PyObjC and
 IOBluetooth installed to use that interpreter.
 
 The app keeps its Python helper and Bluetooth connection open between actions,
@@ -177,9 +188,9 @@ model the library supports. Use **Apply EQ** or **Apply** to send slider
 changes. Other settings apply immediately.
 These builds are experimental pending testing with real headphones on each OS.
 
-The packages are built from this repository rather than downloaded:
-`dist/` is not committed, and the desktop workflow uploads each build as an
-Actions artifact. To build both packages on macOS or Linux, install Python 3.10+, `uv`, `curl`,
+The release packages are built by the desktop workflow, which also starts
+each one in CI. Pushing a `v*` tag builds the macOS, Windows and Linux apps,
+tests them and publishes the release. To build both packages on macOS or Linux, install Python 3.10+, `uv`, `curl`,
 NSIS and SquashFS tools (`brew install makensis squashfs` on macOS or
 `sudo apt install nsis squashfs-tools` on Ubuntu). Run
 `python3 desktop/build.py` from the repository root. The first build downloads
