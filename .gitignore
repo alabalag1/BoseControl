@@ -10,3 +10,8 @@ cpp/build*/
 target/
 .DS_Store
 .vscode/
+
+# Local secrets (e.g. .env.crates holds CARGO_REGISTRY_TOKEN)
+.env
+.env.*
+!.env.example

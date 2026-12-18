@@ -233,8 +233,19 @@ else:
 
         def connect(self):
             """Open the RFCOMM socket to the device."""
+            # Some Python builds (uv, pyenv, python-build-standalone) are
+            # compiled without BlueZ headers and lack AF_BLUETOOTH. On Linux
+            # the kernel still supports the socket, so open it via ctypes.
+            fallback = (sys.platform.startswith("linux")
+                        and not hasattr(socket, "AF_BLUETOOTH"))
+            if not fallback and not hasattr(socket, "AF_BLUETOOTH"):
+                raise BmapConnectionError(
+                    "This Python (%s) was built without Bluetooth socket "
+                    "support. Use a Python built against BlueZ, such as "
+                    "the distribution's python3." % sys.executable
+                )
             try:
-                if sys.platform.startswith("linux") and not hasattr(socket, "AF_BLUETOOTH"):
+                if fallback:
                     from . import linux
                     self._sock = socket.socket(
                         linux.AF_BLUETOOTH, socket.SOCK_STREAM, linux.BTPROTO_RFCOMM
@@ -250,7 +261,8 @@ else:
             except (OSError, ValueError) as e:
                 self.close()
                 raise BmapConnectionError(
-                    "Failed to connect to %s: %s" % (self.mac, e)
+                    "Failed to connect to %s: %s" % (self.mac, e),
+                    errno=getattr(e, "errno", None),
                 ) from e
 
         def close(self):
@@ -262,15 +274,37 @@ else:
                     pass
                 self._sock = None
 
+        # Upper bound on chunks discarded before a send, so a device that
+        # streams notifications cannot stall the request.
+        _MAX_STALE_CHUNKS = 64
+
+        def _discard_pending(self):
+            """Drop bytes already waiting on the socket before a new request.
+
+            Late replies and unsolicited STATUS notifications would otherwise
+            be read as the answer to the next request. Mirrors the queue
+            clear in the macOS transport.
+            """
+            try:
+                self._sock.settimeout(0)
+                for _ in range(self._MAX_STALE_CHUNKS):
+                    if not self._sock.recv(4096):
+                        break  # peer closed; the send will report it
+            except (BlockingIOError, InterruptedError, socket.timeout):
+                pass
+            except OSError:
+                pass  # a dead socket fails the send with a clear error
+            finally:
+                self._sock.settimeout(self.timeout)
+
         def send_recv(self, packet, drain=False):
             if not self._sock:
                 raise BmapConnectionError("Not connected")
+            self._discard_pending()
             try:
-                self._sock.sendall(packet)
+                self._sock.send(packet)
                 time.sleep(0.2)
                 data = self._sock.recv(4096)
-                if not data:
-                    raise BmapConnectionError('Headphones disconnected')
             except socket.timeout:
                 raise BmapTimeoutError("No response from device")
             except OSError as e:
