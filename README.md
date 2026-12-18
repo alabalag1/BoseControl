@@ -1,14 +1,18 @@
-# bosectl + Bose Control desktop apps
+# BoseControl
 
-> **This is a fork of [aaronsb/bosectl](https://github.com/aaronsb/bosectl).**
-> The BMAP protocol research, the Python, Rust and C++ libraries, the CLIs,
+Desktop apps for Bose headphones on macOS, Windows and Linux, built on
+[aaronsb/bosectl](https://github.com/aaronsb/bosectl).
+
+> **Built on [aaronsb/bosectl](https://github.com/aaronsb/bosectl).** This
+> repository started as a fork of it and keeps its full source and commit
+> history. The BMAP protocol research, the Python, Rust and C++ libraries, the CLIs,
 > the device catalog and the per-device support all come from
 > [Aaron Bockelie](https://github.com/aaronsb) and the upstream contributors.
 > Credit for making Bose headphones controllable without the vendor app
 > belongs to them. Please star and support the
 > [upstream project](https://github.com/aaronsb/bosectl).
 >
-> This fork adds graphical apps on top of upstream's `pybmap` library:
+> BoseControl adds graphical apps on top of upstream's `pybmap` library:
 >
 > - **Bose Control for macOS**, a native SwiftUI app
 > - **Bose Control for Windows and Linux**, a portable Tk app (`.exe` and AppImage)
@@ -16,7 +20,7 @@
 > - A Linux RFCOMM fallback for Python builds without BlueZ headers, as bundled in the AppImage
 > - USB detection of attached Bose headphones in all three apps
 >
-> The fork tracks upstream releases. It currently includes upstream
+> BoseControl tracks upstream releases. It currently includes upstream
 > **v0.6.0**. Protocol, library and device-support changes belong
 > [upstream](https://github.com/aaronsb/bosectl/blob/main/CONTRIBUTING.md);
 > report app issues in this repository.
@@ -43,7 +47,7 @@ over Bluetooth RFCOMM. Full control over noise cancellation, EQ, spatial
 audio, button mapping, profiles, and device settings through a direct
 connection to the headphones.
 
-**Want a desktop app?** This fork's [Bose Control apps](#desktop-apps-this-fork)
+**Want a desktop app?** The [Bose Control apps](#desktop-apps) in this repository
 run on macOS, Windows and Linux. Upstream's author also maintains
 [bosectl-qt](https://github.com/aaronsb/bosectl-qt), a Qt6 system tray app
 for Linux built on the C++ library: noise cancellation, modes, EQ, and battery
@@ -84,9 +88,9 @@ Adding a new device is usually a configuration entry; devices with different
 payload layouts may need a parser/builder pair.
 See [Adding a New Device](docs/architecture.md#adding-a-new-device).
 
-## Desktop apps (this fork)
+## Desktop apps
 
-**Download:** the [latest release](https://github.com/alabalag1/bosectl/releases/latest)
+**Download:** the [latest release](https://github.com/alabalag1/BoseControl/releases/latest)
 has the macOS app (`BoseControl-macOS-arm64.zip`), the Windows app
 (`BoseControl.exe`) and the Linux AppImage, plus `SHA256SUMS`. None of them
 is signed by a registered developer. On first launch macOS asks you to
@@ -135,8 +139,8 @@ silicon Macs. To build it yourself with Xcode or the macOS command line
 tools and [`uv`](https://docs.astral.sh/uv/) installed:
 
 ```bash
-git clone https://github.com/alabalag1/bosectl.git
-cd bosectl
+git clone https://github.com/alabalag1/BoseControl.git
+cd BoseControl
 make macos-standalone       # dist/standalone/BoseControl.app and a zip
 ```
 
@@ -469,16 +473,17 @@ Library, protocol and device-support changes belong in
 [CONTRIBUTING.md](CONTRIBUTING.md) says what a pull request needs to show,
 and upstream pull requests target its `integration` branch. Agents working
 on the code also read [AGENTS.md](AGENTS.md). Open issues and pull requests
-for the macOS, Windows and Linux apps (`macos/`, `desktop/`) in this fork.
+for the macOS, Windows and Linux apps (`macos/`, `desktop/`) in
+[BoseControl](https://github.com/alabalag1/BoseControl/issues).
 
 ## Acknowledgements
 
 - [Aaron Bockelie](https://github.com/aaronsb) and the
   [upstream contributors](https://github.com/aaronsb/bosectl/graphs/contributors)
   for the BMAP reverse-engineering, the libraries and the device reports
-  this fork builds on.
+  BoseControl builds on.
 
 ## License
 
 MIT. See [LICENSE](LICENSE). The copyright is Aaron Bockelie's, as upstream.
-The app additions in this fork are released under the same license.
+The app additions in BoseControl are released under the same license.

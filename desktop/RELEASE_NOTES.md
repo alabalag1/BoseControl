@@ -1,6 +1,6 @@
 Bose Control desktop apps for macOS, Windows and Linux. They control Bose headphones over Bluetooth, with no Bose app or cloud account.
 
-> This is a fork of **[aaronsb/bosectl](https://github.com/aaronsb/bosectl)**. The BMAP protocol research, the `pybmap` library and the device support all come from Aaron Bockelie and the upstream contributors; these apps are front ends to that work. Not affiliated with or endorsed by Bose Corporation.
+> Built on **[aaronsb/bosectl](https://github.com/aaronsb/bosectl)**. The BMAP protocol research, the `pybmap` library and the device support all come from Aaron Bockelie and the upstream contributors; these apps are front ends to that work. Not affiliated with or endorsed by Bose Corporation.
 
 ## Downloads
 
@@ -16,7 +16,7 @@ Pair and connect the headphones in your system's Bluetooth settings first, then 
 
 ## Supported headphones
 
-The apps support every model in upstream `pybmap` 0.6.0: QC Ultra Headphones 2, QC Headphones (2nd Gen), QC Ultra Earbuds 2, QuietComfort Headphones, QuietComfort 45, QuietComfort Earbuds, QuietComfort 35 / 35 II, Ultra Open Earbuds and Noise Cancelling Headphones 700. See the [README](https://github.com/alabalag1/bosectl/tree/{{TAG}}#what-the-apps-control) for what each model can change.
+The apps support every model in upstream `pybmap` 0.6.0: QC Ultra Headphones 2, QC Headphones (2nd Gen), QC Ultra Earbuds 2, QuietComfort Headphones, QuietComfort 45, QuietComfort Earbuds, QuietComfort 35 / 35 II, Ultra Open Earbuds and Noise Cancelling Headphones 700. See the [README](https://github.com/alabalag1/BoseControl/tree/{{TAG}}#what-the-apps-control) for what each model can change.
 
 ## Testing status
 
@@ -24,4 +24,4 @@ The apps support every model in upstream `pybmap` 0.6.0: QC Ultra Headphones 2, 
 - **Windows and Linux:** the packages start and pass their tests in CI. Neither has been tested with real headphones yet.
 - **Other models:** support relies on upstream's hardware reports and the library's tests. They have not been tried with these apps.
 
-Report app problems in [this repository's issues](https://github.com/alabalag1/bosectl/issues). Report library or device-support problems [upstream](https://github.com/aaronsb/bosectl/issues).
+Report app problems in [this repository's issues](https://github.com/alabalag1/BoseControl/issues). Report library or device-support problems [upstream](https://github.com/aaronsb/bosectl/issues).
