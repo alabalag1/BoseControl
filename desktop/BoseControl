@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "${APPDIR:-$(dirname "$0")}"
+export TCL_LIBRARY="$PWD/runtime/lib/tcl9.0"
+export TK_LIBRARY="$PWD/runtime/lib/tk9.0"
+exec "$PWD/runtime/bin/python3.13" -I -B "$PWD/desktop/app.py" "$@"

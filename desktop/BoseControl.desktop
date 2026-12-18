@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Bose Control
+Comment=Adjust Bose headphone settings over Bluetooth
+Exec=BoseControl
+Icon=bosecontrol
+Terminal=false
+Categories=AudioVideo;Audio;Settings;

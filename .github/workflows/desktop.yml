@@ -1,0 +1,50 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - desktop/**
+      - python/pybmap/**
+      - macos/bridge.py
+      - .github/workflows/desktop.yml
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y nsis squashfs-tools
+      - run: python3 desktop/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoseControl
+          path: |
+            dist/BoseControl.exe
+            dist/BoseControl-x86_64.AppImage
+  smoke:
+    timeout-minutes: 10
+    needs: package
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BoseControl
+      - if: runner.os == 'Windows'
+        run: |
+          $app = Start-Process .\BoseControl.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($app.ExitCode -ne 0) { exit $app.ExitCode }
+          python -m unittest discover -s desktop
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y python3-tk xvfb xauth
+          chmod +x BoseControl-x86_64.AppImage
+          xvfb-run -a ./BoseControl-x86_64.AppImage --appimage-extract-and-run --smoke-test
+          xvfb-run -a /usr/bin/python3 -m unittest discover -s desktop

@@ -6,9 +6,9 @@
 [![Python 3](https://img.shields.io/badge/Python-3-3572A5.svg)](python/)
 [![Rust](https://img.shields.io/badge/Rust-1.70+-DEA584.svg)](rust/)
 [![C++17](https://img.shields.io/badge/C++-17-f34b7d.svg)](cpp/)
-[![Platform: Linux / macOS](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS-blue.svg)](#)
+[![Platform: Windows / Linux / macOS](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-blue.svg)](#)
 
-**Control Bose headphones from Linux and macOS, with no cloud account required.**
+**Control Bose headphones from Windows, Linux and macOS, with no cloud account required.**
 
 ![bosectl CLI](docs/media/screenshot.png)
 
@@ -142,6 +142,80 @@ cd bosectl
 ./macOS_install.sh
 ```
 
+### USB detection in the desktop apps
+
+Connect the headphones with a USB data cable. The macOS, Windows and Linux
+apps check for attached Bose devices every few seconds, even if Bluetooth is
+disconnected. A charge-only cable cannot carry device information.
+
+| Feature | macOS | Windows and Linux |
+| --- | --- | --- |
+| USB detection | IOKit | Windows Configuration Manager or Linux sysfs |
+| USB playback volume and mute | In the app for a uniquely matched, writable USB output | Use system sound controls |
+| Battery, noise cancellation, EQ, modes and preferences | Bluetooth | Bluetooth |
+
+USB detection and Bluetooth pairing are independent. If two devices are
+present, check the displayed names before changing settings. USB audio
+controls affect the named output and leave the default audio route unchanged.
+
+### Windows and Linux desktop app
+
+![Windows listening dashboard with example device data](docs/media/windows-listening.png)
+
+Both desktop packages include Python, Tk and the `pybmap` Bluetooth library.
+They communicate with the headphones directly. Neither requires the
+`bosectl` CLI, a separate Python installation or a cloud account.
+
+| Platform | File in `dist/` | Launch |
+| --- | --- | --- |
+| Windows ARM64 | `BoseControl-arm64.exe` | Double-click for native Windows Bluetooth |
+| Windows x64 | `BoseControl.exe` | Double-click the portable executable |
+| Linux x86-64 (glibc) | `BoseControl-x86_64.AppImage` | Run `chmod +x BoseControl-x86_64.AppImage` once, then `./BoseControl-x86_64.AppImage` |
+
+The unsigned Windows executable extracts its files into a temporary directory
+for the lifetime of the app. If FUSE is unavailable on Linux, launch with
+`./BoseControl-x86_64.AppImage --appimage-extract-and-run`.
+
+Linux needs a graphical desktop with X11 or XWayland and BlueZ with
+`bluetoothctl` for discovery. Pair and connect the headphones in Bluetooth
+settings, then choose **Find headphones**. Windows matches the paired
+device name. If discovery misses renamed headphones or selects the wrong
+pair, use **Connect manually** with the model and classic Bluetooth address.
+
+The app shows controls supported by the connected model. Use **Apply EQ**
+or **Apply** to send slider changes. Other settings apply immediately.
+These builds are experimental pending testing with real headphones on each OS.
+
+To build both packages on macOS or Linux, install Python 3.10+, `uv`, `curl`,
+NSIS and SquashFS tools (`brew install makensis squashfs` on macOS or
+`sudo apt install nsis squashfs-tools` on Ubuntu). Run
+`python3 desktop/build.py` from the repository root. The first build downloads
+the target Python runtimes and a checksum-verified AppImage runtime. To run directly with a local Python that includes Tk,
+use `python3 desktop/app.py`. The desktop workflow tests startup on both OSes.
+
+### Testing Windows ARM64 in Parallels
+
+[Parallels Desktop 26 and later](https://kb.parallels.com/en/114686) share
+host audio without exposing the Mac Bluetooth radio to Windows. To exercise
+the Windows UI with a real headset, start the Windows VM and connect one
+supported headset to macOS. Quit the macOS Bose Control app to release its
+connection. Double-click `desktop/Test in Parallels.command` on the Mac.
+The default VM is `Windows 11 local`. For another VM, run
+`desktop/Test\ in\ Parallels.command "VM name"`.
+
+This requires the project's macOS Python environment, the ARM64 executable
+in `dist/`, Parallels Tools and a checkout accessible through `\\Mac\Home`.
+The launcher starts the Windows executable in a temporary shared directory.
+While the window is open, the Mac reads requests from that directory and
+applies selected settings to the connected headphones. Use only with a
+trusted guest. Closing the Windows window ends the session. No network
+listener is used. To test the Windows Bluetooth stack itself, attach a
+Windows ARM64-compatible USB Bluetooth adapter directly to the guest.
+
+To rebuild the ARM64 executable on Windows, use native ARM64 Python 3.13
+with working Tk and PyInstaller 6.22.3. From the project root run
+`python desktop/build_arm64.py`.
+
 ### Native macOS app
 
 Bose Control is a SwiftUI app for macOS 14 and later. It uses the same
@@ -163,6 +237,12 @@ Bluetooth access if macOS prompts, then use Refresh in the app. The app
 uses the local Python environment selected at build time. Set
 `BOSECTL_PYTHON` to the path of another Python interpreter with PyObjC and
 IOBluetooth installed to use that interpreter.
+
+The app keeps its Python helper and Bluetooth connection open between actions,
+avoiding repeated connection setup. A failed operation releases the connection
+so the next request can reconnect; writes are never automatically replayed.
+The first connection still takes longer than subsequent changes. Run
+`make macos-test` to test bridge behavior and helper restart/timeout handling.
 
 To explore the controls without paired headphones, run
 `open -n dist/BoseControl.app --args --demo`.
